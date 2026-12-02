@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-30",
+  "date": "2026-12-02",
   "browser": "159.0",
   "scope": "Firefox desktop native WebGL initialization, worker solve, particle playback, PBR macro, analysis, device clipping, resize and JSON export smoke",
   "errors": [],

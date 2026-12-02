@@ -1,5 +1,7 @@
 # 통합 개편 검증 기록
 
+> **최신 검증 기록 (2026-12-02 Scientific Digital Twin)**: 다중물리 FEM+DEM+축약유동 엔진, 직접/역 클라드니 인과성 검증, 85/85 단위 테스트, 19/19 Chromium E2E, Firefox 159.0, 60초 Metal 안정성 및 전후 성능 비교는 [SEPARATION-VALIDATION.md](SEPARATION-VALIDATION.md)를 참조하세요.
+
 2026-11-30의 UI·재질·연출 refinement와 같은 조건의 전후 성능은 [최신 검증 기록](REFINEMENT.md)에 정리했다. 아래 내용은 이전 검증 시점의 기록이다.
 
 2026-11-24. 기준 커밋 `200c7b3`, 기존 로컬 저장소와 `codex/chladni-v0.2` 브랜치를 유지했다. 이전 [v0.4 검증 기록](archive/VALIDATION-v04.md)과 기존 `artifacts/v04-*`는 보존했다.

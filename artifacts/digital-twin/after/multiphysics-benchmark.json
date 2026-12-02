@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-02T08:11:33.229Z",
+  "modalMs": 142.8,
+  "rows": [
+    {
+      "count": 100,
+      "durationS": 1,
+      "substeps": 8049,
+      "elapsedMs": 740.2,
+      "impacts": 23581,
+      "particleCollisions": 2,
+      "lost": 10,
+      "maxGamma": 38.3,
+      "speciesTV": 0.874
+    },
+    {
+      "count": 300,
+      "durationS": 1,
+      "substeps": 8049,
+      "elapsedMs": 1624.8,
+      "impacts": 67419,
+      "particleCollisions": 16,
+      "lost": 43,
+      "maxGamma": 38.3,
+      "speciesTV": 0.663
+    },
+    {
+      "count": 600,
+      "durationS": 1,
+      "substeps": 8049,
+      "elapsedMs": 2944.8,
+      "impacts": 129844,
+      "particleCollisions": 128,
+      "lost": 80,
+      "maxGamma": 38.3,
+      "speciesTV": 0.571
+    }
+  ]
+}

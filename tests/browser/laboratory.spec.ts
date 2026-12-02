@@ -54,7 +54,7 @@ test('dark laboratory, actual apparatus constraints, physical/display independen
   await shot(page, 'dark');
   await shot(page, 'mixed');
   await expect(canvas).toHaveScreenshot('hero.png', { maxDiffPixelRatio: 0.035 });
-  const diameter = await page.getByLabel('규사 평균 입경', { exact: true }).inputValue();
+  const diameter = await page.getByLabel('설탕 평균 입경', { exact: true }).inputValue();
   await page.locator('.particle-display>summary').click();
   await page.getByRole('radio', { name: '실제 크기', exact: true }).check();
   await page.locator('.particle-display>summary').click();
@@ -67,7 +67,7 @@ test('dark laboratory, actual apparatus constraints, physical/display independen
   await expect(canvas).toHaveAttribute('data-lod', 'splats + PBR');
   await shot(page, 'macro');
   await expect(canvas).toHaveScreenshot('macro.png', { maxDiffPixelRatio: 0.04, timeout: 45000 });
-  await expect(page.getByLabel('규사 평균 입경', { exact: true })).toHaveValue(diameter);
+  await expect(page.getByLabel('설탕 평균 입경', { exact: true })).toHaveValue(diameter);
   await expect(page.locator('.stage')).toHaveAttribute('data-modal-solves', '0');
   await page.locator('.particle-display>summary').click();
   await page.getByLabel('표시 입자 수').selectOption('100000');
@@ -123,8 +123,8 @@ test('sweep, latest frequency response, particle interpolation, analysis and com
   await expect(page.locator('.lab-canvas canvas')).toHaveAttribute('data-physical-count', '5000');
   await page.locator('.export-menu summary').click();
   await page.getByRole('button', { name: '실험', exact: true }).click();
-  await page.getByLabel('규사 평균 입경', { exact: true }).fill('270');
-  await page.getByLabel('규사 평균 입경', { exact: true }).blur();
+  await page.getByLabel('설탕 평균 입경', { exact: true }).fill('420');
+  await page.getByLabel('설탕 평균 입경', { exact: true }).blur();
   await expect(page.getByRole('button', { name: '입자 실험', exact: true })).toBeEnabled();
   await expect(page.locator('.stage')).toHaveAttribute('data-modal-solves', '1');
   expect(errs).toEqual([]);
@@ -234,12 +234,13 @@ test('unknown tea values require entry, mass ratio and actual contact calculatio
   await ready(page);
   await load(page, 80, 0.5);
   await page.getByLabel('첫째 입자 종류').selectOption('tea');
-  await expect(page.getByLabel('녹차분말 평균 입경', { exact: true })).toHaveValue('');
+  const firstCard = page.locator('.grain-card.sand');
+  await expect(firstCard.getByLabel('녹차분말 평균 입경', { exact: true })).toHaveValue('');
   await expect(page.getByRole('button', { name: '입자 실험', exact: true })).toBeDisabled();
-  await page.getByLabel('녹차분말 평균 입경', { exact: true }).fill('80');
-  await page.getByLabel('녹차분말 평균 입경', { exact: true }).blur();
-  await page.getByLabel('녹차분말 밀도', { exact: true }).fill('1200');
-  await page.getByLabel('녹차분말 밀도', { exact: true }).blur();
+  await firstCard.getByLabel('녹차분말 평균 입경', { exact: true }).fill('80');
+  await firstCard.getByLabel('녹차분말 평균 입경', { exact: true }).blur();
+  await firstCard.getByLabel('녹차분말 밀도', { exact: true }).fill('1200');
+  await firstCard.getByLabel('녹차분말 밀도', { exact: true }).blur();
   await page.getByLabel('혼합 비율 기준').selectOption('mass');
   await page.locator('.particle-model>summary').click();
   await page.getByLabel('입자 운동 모델', { exact: true }).selectOption('contact');

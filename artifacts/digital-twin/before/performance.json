@@ -1,0 +1,365 @@
+{
+  "date": "2026-11-30",
+  "browser": "153.0.8010.12",
+  "cpu": "Apple M5",
+  "platform": "darwin/arm64",
+  "baseline": "774a33c6614fbebca9bdbaebcae6b6826f3bf070",
+  "measurement": "1200×700 CSS, DPR 1.5 standard / 1 low, adaptive display disabled, 18 warmup frames + 3500 ms, sequential before/after on ANGLE Metal, same installed dependencies",
+  "results": [
+    {
+      "displayCount": 5000,
+      "physicalCount": 5000,
+      "representation": "one visual per integrated particle",
+      "quality": "standard",
+      "camera": "hero",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00284373666998,
+      "meanFrameMs": 16.665876777251185,
+      "p95FrameMs": 16.700000000000728,
+      "cpuSubmitMs": 2.9350710960361064,
+      "gpuMs": 9.335899238095235,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 62.700000047683716,
+      "workerRoundTripMs": 64.20000004768372,
+      "setupAndCalculationMs": 84.5,
+      "mainJSHeapBytes": 39049625,
+      "recordingBytes": 1260000,
+      "jsonBytes": 2079752,
+      "binaryBytes": 1660090,
+      "jsonExportMs": 22,
+      "binaryExportMs": 3.6999999284744263,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 8806544,
+        "textureBytes": 13729893,
+        "shadowEstimateBytes": 4194304,
+        "totalEstimatedBytes": 26730741,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 4500000,
+      "detailUploadBytes": 0,
+      "detailCountLastBatch": 0,
+      "lod": "splats",
+      "renderCalls": 123,
+      "triangles": 107646,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 4757,
+        "maxDistance": 0.007714291049928464,
+        "totalMass": 0.00032505403969789885
+      },
+      "resourcesAfterDispose": {
+        "geometries": 0,
+        "textures": 3
+      }
+    },
+    {
+      "displayCount": 20000,
+      "physicalCount": 20000,
+      "representation": "one visual per integrated particle",
+      "quality": "standard",
+      "camera": "hero",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00284373666998,
+      "meanFrameMs": 16.665876777251185,
+      "p95FrameMs": 16.800000000000182,
+      "cpuSubmitMs": 2.7393364900661306,
+      "gpuMs": 9.76687411904762,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 156.40000009536743,
+      "workerRoundTripMs": 157.39999997615814,
+      "setupAndCalculationMs": 0,
+      "mainJSHeapBytes": 39685060,
+      "recordingBytes": 5040000,
+      "jsonBytes": 7804817,
+      "binaryBytes": 6125197,
+      "jsonExportMs": 78.60000002384186,
+      "binaryExportMs": 8.5,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 9541544,
+        "textureBytes": 13729893,
+        "shadowEstimateBytes": 4194304,
+        "totalEstimatedBytes": 27465741,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 18000000,
+      "detailUploadBytes": 0,
+      "detailCountLastBatch": 0,
+      "lod": "splats",
+      "renderCalls": 123,
+      "triangles": 107646,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 19002,
+        "maxDistance": 0.007813145132244076,
+        "totalMass": 0.001303439394124618
+      },
+      "resourcesAfterDispose": {
+        "geometries": 0,
+        "textures": 3
+      }
+    },
+    {
+      "displayCount": 50000,
+      "physicalCount": 50000,
+      "representation": "one visual per integrated particle",
+      "quality": "standard",
+      "camera": "hero",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00113746232156,
+      "meanFrameMs": 16.666350710900474,
+      "p95FrameMs": 16.700000000000728,
+      "cpuSubmitMs": 3.6379146914911495,
+      "gpuMs": 9.301079885714282,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 392.90000009536743,
+      "workerRoundTripMs": 394.89999997615814,
+      "setupAndCalculationMs": 0,
+      "mainJSHeapBytes": 53843276,
+      "recordingBytes": 12600000,
+      "jsonBytes": 19255347,
+      "binaryBytes": 15055769,
+      "jsonExportMs": 200.80000007152557,
+      "binaryExportMs": 19,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 11011544,
+        "textureBytes": 13729893,
+        "shadowEstimateBytes": 4194304,
+        "totalEstimatedBytes": 28935741,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 45000000,
+      "detailUploadBytes": 0,
+      "detailCountLastBatch": 0,
+      "lod": "splats",
+      "renderCalls": 123,
+      "triangles": 107646,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 47355,
+        "maxDistance": 0.007827242500236923,
+        "totalMass": 0.0032615961579861566
+      },
+      "resourcesAfterDispose": {
+        "geometries": 0,
+        "textures": 3
+      }
+    },
+    {
+      "displayCount": 100000,
+      "physicalCount": 50000,
+      "representation": "representative visual expansion",
+      "quality": "standard",
+      "camera": "hero",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00113746232152,
+      "meanFrameMs": 16.666350710900485,
+      "p95FrameMs": 16.799999999999272,
+      "cpuSubmitMs": 3.659715631561822,
+      "gpuMs": 9.399335228571431,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 368.10000002384186,
+      "workerRoundTripMs": 370,
+      "setupAndCalculationMs": 0,
+      "mainJSHeapBytes": 55844244,
+      "recordingBytes": 12600000,
+      "jsonBytes": 19255347,
+      "binaryBytes": 15055769,
+      "jsonExportMs": 195.5,
+      "binaryExportMs": 18.399999976158142,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 13461544,
+        "textureBytes": 13729893,
+        "shadowEstimateBytes": 4194304,
+        "totalEstimatedBytes": 31385741,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 90000000,
+      "detailUploadBytes": 0,
+      "detailCountLastBatch": 0,
+      "lod": "splats",
+      "renderCalls": 123,
+      "triangles": 107646,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 47355,
+        "maxDistance": 0.007827242500236923,
+        "totalMass": 0.0032615961579861566
+      },
+      "resourcesAfterDispose": {
+        "geometries": 0,
+        "textures": 3
+      }
+    },
+    {
+      "displayCount": 100000,
+      "physicalCount": 50000,
+      "representation": "representative visual expansion",
+      "quality": "low",
+      "camera": "hero",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1200,
+        700
+      ],
+      "pixelRatio": 1,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00113746232152,
+      "meanFrameMs": 16.666350710900485,
+      "p95FrameMs": 16.700000000000728,
+      "cpuSubmitMs": 3.1056872007406153,
+      "gpuMs": 8.720703257142862,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 360.39999997615814,
+      "workerRoundTripMs": 362.1999999284744,
+      "setupAndCalculationMs": 0,
+      "mainJSHeapBytes": 57394975,
+      "recordingBytes": 12600000,
+      "jsonBytes": 19255347,
+      "binaryBytes": 15055769,
+      "jsonExportMs": 198.89999997615814,
+      "binaryExportMs": 19.5,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 13461544,
+        "textureBytes": 13729893,
+        "shadowEstimateBytes": 4194304,
+        "totalEstimatedBytes": 31385741,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 90000000,
+      "detailUploadBytes": 0,
+      "detailCountLastBatch": 0,
+      "lod": "splats",
+      "renderCalls": 123,
+      "triangles": 107646,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 47355,
+        "maxDistance": 0.007827242500236923,
+        "totalMass": 0.0032615961579861566
+      },
+      "resourcesAfterDispose": {
+        "geometries": 0,
+        "textures": 3
+      }
+    },
+    {
+      "displayCount": 20000,
+      "physicalCount": 20000,
+      "representation": "one visual per integrated particle",
+      "quality": "standard",
+      "camera": "macro",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00284373666998,
+      "meanFrameMs": 16.665876777251185,
+      "p95FrameMs": 16.700000000000728,
+      "cpuSubmitMs": 1.7440758293838863,
+      "gpuMs": 7.889601657142856,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 178.70000004768372,
+      "workerRoundTripMs": 179.79999995231628,
+      "setupAndCalculationMs": 0,
+      "mainJSHeapBytes": 40354315,
+      "recordingBytes": 5040000,
+      "jsonBytes": 7804817,
+      "binaryBytes": 6125197,
+      "jsonExportMs": 90.79999995231628,
+      "binaryExportMs": 8.800000071525574,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 9541544,
+        "textureBytes": 13729893,
+        "shadowEstimateBytes": 4194304,
+        "totalEstimatedBytes": 27465741,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 18000000,
+      "detailUploadBytes": 28453440,
+      "detailCountLastBatch": 1005,
+      "lod": "splats + PBR",
+      "renderCalls": 60,
+      "triangles": 209236,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 19002,
+        "maxDistance": 0.007813145132244076,
+        "totalMass": 0.001303439394124618
+      },
+      "resourcesAfterDispose": {
+        "geometries": 0,
+        "textures": 3
+      }
+    }
+  ],
+  "errors": []
+}

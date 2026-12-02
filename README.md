@@ -2,7 +2,7 @@
 
 입경과 구동 주파수에 따른 혼합 입자 이동을 계산하고 실측 자료와 비교하는 가상실험실. 제작: QuadraJ.
 
-**[가상실험실 열기](https://pastelj321.github.io/Chladni/)** · [검증 기록](docs/VALIDATION.md) · [전후 화면 비교](docs/REFINEMENT.md) · [계산 모델](docs/CONNECTOR-MODEL.md)
+**[가상실험실 열기](https://pastelj321.github.io/Chladni/)** · [물리 이론 기반](docs/PHYSICS-FOUNDATION.md) · [다중물리 엔진](docs/MULTIPHYSICS-ENGINE.md) · [입자 물성·출처](docs/PARTICLE-MATERIALS.md) · [실물 장치·예비실험](docs/EXPERIMENT-REPRODUCTION.md) · [분리·성능 검증](docs/SEPARATION-VALIDATION.md) · [발표 가이드](docs/PRESENTATION-GUIDE.md)
 
 ![Chladni 실험 화면](artifacts/laboratory-dark.png)
 
@@ -28,11 +28,11 @@ Node.js 22.12 이상 · WebGL 2 필요. 개발 서버 주소는 실행 로그에
 
 현재 장치는 판 관통 구멍 없이 임시 접착 연결부를 사용하는 것으로 기록되어 있다. 치수·강성·스피커 응답·사진/CAD는 제공되지 않았다. 기본 300×300×2 mm 판과 절차적 외형은 설계 프리셋이다. 현재 장치·연결부 보강안·이상 장치를 별도로 보존하며, 자료가 없는 항목은 미입력으로 남긴다. 100 Hz 설탕 패턴은 재현되지 않은 사용자 관찰 기록이며 계산 기준값으로 사용하지 않는다.
 
-- **판 FEM**: 등방성 Kirchhoff–Love C¹ BFS 직사각 요소, 24개 질량 정규화 모드. 치수·재료·경계·구동 위치와 감쇠를 반영한다.
-- **연결부**: 선택한 접촉 영역의 평균 변위·회전에 등가 스프링/댐퍼/질량을 연결한다. 입력된 강성과 질량만 계산하며 외형에서 임의 물성을 유도하지 않는다. 강성 보정은 사용자 모드 대응과 출처가 있는 관측값을 사용하고 독립 검증 데이터를 분리한다. [연결부 모델](docs/CONNECTOR-MODEL.md)
-- **입자**: 기존 주기 평균 드리프트 또는 별도의 독립 구형 접촉·충돌·구름 근사. 접촉 모델은 계산 예산을 검사하며 입자 수를 자동으로 줄이지 않는다. 정지 공기 Stokes 항력은 선택 사항이다. 두 모델 모두 비보정 근사이고 입자 간 DEM·응집·공기 유동·실제 역패턴/분리 효율을 예측하지 않는다. [접촉 모델](docs/CONTACT-MODEL.md)
-- **스윕**: 33개 준정상 복소 FEM 응답을 보간한다. 빠른 주파수 변화의 판 과도응답과 좁은 공진의 적응 탐색은 포함하지 않는다.
-- **물성**: 프리셋 밀도는 대표값, 마찰·반발·형상은 비보정 가정이다. 녹차분말은 입경과 입자 밀도를 입력해야 계산할 수 있다. 혼합 비율은 개수/질량 기준을 구분하며 질량은 구형 등가 근사다.
+- **판 FEM**: 등방성 Kirchhoff–Love C¹ BFS 직사각 요소, 12/24/36 질량 정규화 모드 및 25/41/65 응답장 해상도·직접 요소 평가. 치수·재료·경계·구동 위치·정적 기울기·감쇠를 반영하며 적응형 공진 스윕과 스피커 전달 가정 분리를 지원한다.
+- **연결부**: 선택한 접촉 영역의 평균 변위·회전에 등가 스프링/댐퍼/질량을 연결한다. v1 박스+양면테이프 박리, v2 현재 나무토막+글루건, v3 소형 알루미늄판, 얇은 나무판 보강 제안, 이상 볼트 기준 프로필과 예비실험 5건을 보존한다. [연결부 모델](docs/CONNECTOR-MODEL.md) · [장치·예비실험](docs/EXPERIMENT-REPRODUCTION.md)
+- **입자 다중물리 (`fem-dem-fluid/1.0`)**: 3D 판-입자 충격·정지/운동 마찰·구름 저항·비구형 산란, 공간 해시 $O(N)$ 3D 입자 간 DEM 충돌, 조건부 JKR 응집, 3D 기울기 중력, 개방/물리 턱/반사 경계 이탈 추적, 논문 기반 축약 Stokes/Rayleigh 공기 유동(`EXPERIMENTAL APPROXIMATION`, 오일러 vs 라그랑주 분리)을 결합한다. 기존 드리프트 및 독립 구형 접촉 엔진도 비교용으로 보존한다. [물리 기반](docs/PHYSICS-FOUNDATION.md) · [다중물리 엔진](docs/MULTIPHYSICS-ENGINE.md) · [접촉 모델](docs/CONTACT-MODEL.md)
+- **입자 물성·출처**: 설탕(`LITERATURE`)과 녹차분말을 중심 입자군으로 두고 규사·소금·유리 비즈를 비교군으로 유지한다. 녹차분말의 미측정 입경·진밀도는 실제 연구(엄격) 모드에서 `UNKNOWN`으로 계산을 차단하며, 가정 탐색 모드에서만 `ASSUMED` 배지와 함께 탐색할 수 있다. [입자 물성](docs/PARTICLE-MATERIALS.md)
+- **정량 분석·스윕·발표**: 초기 투입량 분모 기반 순도/회수율, 면적 보정 농축도, 총변동 거리(TV), 경계 이탈 손실률, 무차원수($\Gamma, \delta, \tau_p, St, Re_p, Bo$), Worker 기반 Ablation·매개변수 스윕·2D 분리 지도, 10챕터 16:9 발표 디렉터(`chladni-presentation/1`)를 제공한다. [분리 검증](docs/SEPARATION-VALIDATION.md) · [발표 가이드](docs/PRESENTATION-GUIDE.md)
 
 ## 표시와 저장
 
@@ -70,10 +70,15 @@ npm run test:firefox
 npm run benchmark
 ```
 
-2026-11-30 refinement 검증: 단위·상태 테스트 71개, production Chromium 브라우저 흐름 14개 통과. Firefox PBR 접사·계산·내보내기와 2만 입자 5분 반복 재생도 확인했다. M5/Metal의 전후 8개 표시 조건에서 약 60fps와 draw call 수를 유지했다. CPU 제출 시간과 검증 한계는 [전후 비교 기록](docs/REFINEMENT.md)에 남겼다. Safari·실기 모바일은 미검증이다.
+2026-12-02 Scientific Digital Twin 검증: 단위·다중물리 수치 검증 테스트 **85/85** 통과(직접·역 구름·역 공기유동·크기교환 인과성·DEM 운동량/에너지·개방경계 질량보존), production Chromium 브라우저 흐름 **19/19** 통과(1920×1080, 2560×1440, 1512×982, 1024×768, 390×844 포함), Firefox 159.0 데스크톱 WebGL 통과, Apple M5 ANGLE Metal 60초 연속 재생 60.00 FPS·힙 안정 및 5k–100k 전후 성능 비교 완료. 상세 수치와 한계는 [분리·성능 검증](docs/SEPARATION-VALIDATION.md)에 기록했다.
 
 - [구조와 디자인](docs/DESIGN.md)
-- [검증·화면·성능 기록](docs/VALIDATION.md)
-- [이전 v0.4 감사](docs/OVERHAUL-v04.md)
+- [물리 이론 기반](docs/PHYSICS-FOUNDATION.md)
+- [다중물리 엔진](docs/MULTIPHYSICS-ENGINE.md)
+- [입자 물성·출처](docs/PARTICLE-MATERIALS.md)
+- [실물 장치·예비실험](docs/EXPERIMENT-REPRODUCTION.md)
+- [분리·성능 검증](docs/SEPARATION-VALIDATION.md)
+- [발표 디렉터 가이드](docs/PRESENTATION-GUIDE.md)
+- [이전 통합 개편 검증 기록](docs/VALIDATION.md) · [전후 refinement](docs/REFINEMENT.md) · [v0.4 감사](docs/OVERHAUL-v04.md)
 
-실측 보정이 완료된 디지털 트윈으로 표시하지 않는다. 스피커 전달함수, 접착부 이탈·불안정한 기울어짐, 입자 간 충돌과 공기 흐름은 아직 계산 범위 밖이다.
+실측 보정이 완료된 물리 디지털 트윈으로 주장하지 않는다. 축약 공기 유동은 일방향 `EXPERIMENTAL APPROXIMATION`(실시간 3D CFD 아님)이며, 녹차분말 실측 물성·실물 판 정밀 치수·스피커 전달함수 보정이 추가로 필요하다.
