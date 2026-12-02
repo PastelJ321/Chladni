@@ -1,24 +1,86 @@
-import type { ViewSettings, Grains, ParticleVisualProperties } from '../experiment/types';
+import type {
+  ViewSettings,
+  Grains,
+  ParticleVisualProperties,
+  VisualPresentationMode,
+} from '../experiment/types';
 import { DEFAULT_PARTICLE_VISUAL, PARTICLE_PRESETS, materialId } from '../particles/presets';
+
+const VISUAL_MODES: { id: VisualPresentationMode; label: string }[] = [
+  { id: 'natural', label: '자연 재질' },
+  { id: 'species', label: '입자군 구분' },
+  { id: 'actual', label: '실제 크기' },
+  { id: 'observe', label: '관찰 확대' },
+  { id: 'macro', label: '과학 매크로' },
+];
+
 export function ParticleDisplay({
   view,
   setView,
   grains,
+  onMacroPreset,
 }: {
   view: ViewSettings;
   setView: (v: ViewSettings) => void;
   grains: Grains;
+  onMacroPreset?: () => void;
 }) {
   const v = view.particleVisual ?? DEFAULT_PARTICLE_VISUAL;
   const edit = (patch: Partial<ParticleVisualProperties>) =>
     setView({ ...view, particleVisual: { ...v, ...patch } });
+
+  function applyVisualMode(modeId: VisualPresentationMode) {
+    if (modeId === 'natural') {
+      edit({ visualPreset: 'natural', shadingMode: 'material', mode: 'observe' });
+    } else if (modeId === 'species') {
+      edit({ visualPreset: 'species', shadingMode: 'species', mode: 'observe' });
+    } else if (modeId === 'actual') {
+      edit({ visualPreset: 'actual', mode: 'actual' });
+    } else if (modeId === 'observe') {
+      edit({
+        visualPreset: 'observe',
+        mode: 'observe',
+        displayMagnification: Math.max(2.5, v.displayMagnification),
+      });
+    } else if (modeId === 'macro') {
+      setView({
+        ...view,
+        camera: 'macro',
+        gain: 1,
+        particleVisual: {
+          ...v,
+          visualPreset: 'macro',
+          shadingMode: 'material',
+          mode: 'observe',
+          LOD: 'auto',
+        },
+      });
+      onMacroPreset?.();
+    }
+  }
+
   return (
     <details className="particle-display">
       <summary>
         입자 표시{' '}
-        <span>{v.mode === 'actual' ? '실제 크기' : `관찰 ×${v.displayMagnification}`}</span>
+        <span>
+          {v.shadingMode === 'species' ? '입자군 · ' : ''}
+          {v.mode === 'actual' ? '실제 크기' : `관찰 ×${v.displayMagnification}`}
+        </span>
       </summary>
       <div className="display-options">
+        <div className="visual-mode-strip" role="group" aria-label="입자 관찰 모드">
+          {VISUAL_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={v.visualPreset === m.id}
+              onClick={() => applyVisualMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
         <fieldset className="segmented">
           <legend>입자 크기 표시</legend>
           {(['actual', 'observe'] as const).map((id) => (
@@ -28,7 +90,7 @@ export function ParticleDisplay({
                 name="particle-scale"
                 aria-label={id === 'actual' ? '실제 크기' : '관찰용 확대'}
                 checked={v.mode === id}
-                onChange={() => edit({ mode: id })}
+                onChange={() => edit({ mode: id, visualPreset: id })}
               />
               {id === 'actual' ? '실제 크기' : '관찰용 확대'}
             </label>

@@ -10,7 +10,8 @@ import {
 } from './config';
 import type { Config, Field, ModalResult, RecordEntry, Run, Sweep } from './types';
 import { SolverClient } from '../solver/client';
-import type { JobKind } from '../solver/kernel';
+import type { JobKind, StudyJobPayload } from '../solver/kernel';
+import type { ParametricStudyReport } from '../simulation/sweeps';
 import { responseField } from '../solver/response';
 import { PlaybackClock } from '../simulation/clock';
 export function useExperiment() {
@@ -19,7 +20,8 @@ export function useExperiment() {
     [field, setField] = useState<Field | null>(null),
     [sweep, setSweep] = useState<Sweep | null>(null),
     [run, setRun] = useState<Run | null>(null),
-    [records, setRecords] = useState<RecordEntry[]>([]);
+    [records, setRecords] = useState<RecordEntry[]>([]),
+    [studyReport, setStudyReport] = useState<ParametricStudyReport | null>(null);
   const [status, setStatus] = useState('스윕으로 공진점 찾기'),
     [progress, setProgress] = useState(0),
     [busy, setBusy] = useState(false),
@@ -54,7 +56,7 @@ export function useExperiment() {
     setPlaying(false);
     setStatus('중지됨');
   }
-  async function request(kind: JobKind, c = current.current) {
+  async function request(kind: JobKind, c = current.current, study?: StudyJobPayload) {
     stopJob();
     setPlaying(false);
     const id = ++generation.current;
@@ -62,20 +64,36 @@ export function useExperiment() {
     setBusyKind(kind);
     setError('');
     setProgress(0);
-    setStatus(kind === 'run' ? '입자 계산 중' : kind === 'field' ? '응답 갱신 중' : '판 해석 중');
+    setStatus(
+      kind === 'study'
+        ? '매개변수 연구 계산 중'
+        : kind === 'run'
+          ? '입자 계산 중'
+          : kind === 'field'
+            ? '응답 갱신 중'
+            : '판 해석 중',
+    );
     try {
-      const result = await client.current.request(kind, c, (stage, value) => {
-        if (id === generation.current) {
-          setStatus(stage);
-          setProgress(value);
-        }
-      });
+      const result = await client.current.request(
+        kind,
+        c,
+        (stage, value) => {
+          if (id === generation.current) {
+            setStatus(stage);
+            setProgress(value);
+          }
+        },
+        study,
+      );
       if (id !== generation.current || configKey(c) !== configKey(current.current)) return;
       setModal(result.modal);
       setBusy(false);
       setBusyKind(null);
       setProgress(1);
-      if (result.kind === 'run') {
+      if (result.kind === 'study') {
+        setStudyReport(result.report);
+        setStatus('매개변수 연구 완료');
+      } else if (result.kind === 'run') {
         setRun(result.run);
         clock.current.duration = result.run.config.drive.duration;
         setTime(0);
@@ -270,6 +288,14 @@ export function useExperiment() {
     },
     simulate: () => {
       void request('run');
+    },
+    studyReport,
+    clearStudyReport: () => setStudyReport(null),
+    runStudy: (
+      studyKind: StudyJobPayload['studyKind'],
+      analysisOptions?: StudyJobPayload['analysisOptions'],
+    ) => {
+      void request('study', current.current, { studyKind, analysisOptions });
     },
     saveRecord,
     snapshot,

@@ -9,8 +9,15 @@ import {
   readLocalSession,
   type Bookmark,
 } from './presentation/session';
+import {
+  PRESENTATION_CHAPTERS,
+  createPresentationPackage,
+  parsePresentationPackage,
+} from './presentation/chapters';
+import { PresentationOverlay } from './presentation/PresentationOverlay';
+import { layerLabels } from './render/layers';
 import { disposeDeviceAsset, type LoadedDeviceAsset } from './scene/deviceAsset';
-import { pendingParticles } from './particles/presets';
+import { hasAssumedParticleProperties, pendingParticles } from './particles/presets';
 import type { RecordEntry } from './experiment/types';
 import { ParticleDisplay } from './ui/ParticleDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -81,7 +88,12 @@ export default function App() {
     [calibration, setCalibration] = useState<CalibrationReport | null>(null),
     [bookmarks, setBookmarks] = useState<Bookmark[]>([]),
     [asset, setAsset] = useState<LoadedDeviceAsset | null>(null),
-    [exposure, setExposure] = useState(0.95);
+    [exposure, setExposure] = useState(0.95),
+    [chapterIndex, setChapterIndex] = useState(0),
+    [autoAdvance, setAutoAdvance] = useState(false),
+    [chapterDurations, setChapterDurations] = useState<Record<string, number>>(() =>
+      Object.fromEntries(PRESENTATION_CHAPTERS.map((c) => [c.id, c.defaultDuration])),
+    );
   const offline = useOffline();
   const assetRef = useRef<LoadedDeviceAsset | null>(null);
   useEffect(
@@ -180,7 +192,7 @@ export default function App() {
     config: e.config,
     modal: e.modal,
     field:
-      space === 'device' && !film.director.id
+      space === 'device' && !film.director.id && !clean
         ? null
         : film.director.id
           ? e.run
@@ -191,7 +203,7 @@ export default function App() {
     time: e.time,
     view: film.director.id
       ? { ...view, structure: 'assembled', showMode: false }
-      : space === 'device'
+      : space === 'device' && !clean
         ? { ...view, layer: 'material' }
         : view,
     animate: e.playing,
@@ -210,6 +222,8 @@ export default function App() {
     asset: activeAsset,
     assetVisible: space === 'device' && !!activeAsset,
     exposure,
+    nodeThreshold: analysisOptions.nodeThreshold,
+    antinodeThreshold: analysisOptions.antinodeThreshold,
   };
   const data: RenderData =
     !showingMedia && comparison === 'before' && e.run
@@ -338,10 +352,48 @@ export default function App() {
     setCalibration(r.calibration ?? null);
     setToast('저장된 계산 결과를 불러왔습니다.');
   }
+  function applyChapter(idx: number) {
+    const ch = PRESENTATION_CHAPTERS[Math.max(0, Math.min(PRESENTATION_CHAPTERS.length - 1, idx))];
+    setChapterIndex(ch.index);
+    stopSequence();
+    e.setPlaying(false);
+    setView((v) => ({
+      ...v,
+      layer: ch.layer,
+      camera: ch.camera,
+      structure: ch.structure,
+      showMode: false,
+      ...(ch.gain !== undefined ? { gain: ch.gain } : {}),
+      ...(ch.airflowView ? { airflowView: ch.airflowView } : {}),
+    }));
+    api.current?.rig.preset(ch.camera);
+    if (ch.sequence) {
+      const canRun =
+        ch.sequence === 'reveal' ||
+        ch.sequence === 'exploded' ||
+        ch.sequence === 'macro' ||
+        (ch.sequence === 'resonance' && !!e.field) ||
+        (ch.sequence === 'formation' && !!e.run);
+      if (canRun) {
+        const origin = api.current?.rig.pose();
+        if (origin) {
+          film.director.framing = {
+            plateY:
+              e.config.device?.connector.length.value != null
+                ? 1.302 + e.config.device.connector.length.value * 12
+                : 2.24,
+            scale: Math.max(e.config.plate.width, e.config.plate.height) / 0.3,
+          };
+          film.start(ch.sequence, origin);
+        }
+      }
+    }
+  }
   async function enterPresentation() {
     e.setPlaying(false);
     film.pause();
     setPaint(false);
+    setAutoAdvance(false);
     setClean(true);
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
@@ -350,8 +402,18 @@ export default function App() {
     }
   }
   async function exitPresentation() {
+    setAutoAdvance(false);
     setClean(false);
     if (document.fullscreenElement) await document.exitFullscreen();
+  }
+  function exportPresentationPackage() {
+    const pkg = createPresentationPackage(
+      encodeSession(e.config, e.records, activeRecord(), extras()),
+      chapterDurations,
+      Object.fromEntries(PRESENTATION_CHAPTERS.map((c) => [c.id, c.presenterNotes])),
+    );
+    download(JSON.stringify(pkg, null, 2), 'chladni-presentation-package.json');
+    setToast('오프라인 발표 패키지를 저장했습니다.');
   }
   async function localSave() {
     try {
@@ -426,10 +488,19 @@ export default function App() {
       const binary =
         file.name.endsWith('.chladni') ||
         new TextDecoder().decode(await file.slice(0, 8).arrayBuffer()) === 'CHLDN04\0';
-      const loaded = binary
-        ? decodeBinarySession(await file.arrayBuffer())
-        : decodeSession(await file.text());
-      applyLoaded(loaded);
+      if (binary) {
+        applyLoaded(decodeBinarySession(await file.arrayBuffer()));
+      } else {
+        const text = await file.text();
+        if (text.includes('"chladni-presentation/1"')) {
+          const pkg = parsePresentationPackage(text);
+          setChapterDurations((prev) => ({ ...prev, ...pkg.durations }));
+          applyLoaded(decodeSession(pkg.sessionJson));
+          setToast('발표 패키지를 불러왔습니다.');
+          return;
+        }
+        applyLoaded(decodeSession(text));
+      }
       setToast('세션을 불러왔습니다.');
     } catch (err) {
       setToast(String(err));
@@ -516,6 +587,7 @@ export default function App() {
               </button>
               <button onClick={capture}>장면 PNG</button>
               <button onClick={() => void enterPresentation()}>발표 화면</button>
+              <button onClick={exportPresentationPackage}>발표 패키지 저장</button>
               <button onClick={() => void localSave()}>이 기기에 보관</button>
               <button onClick={() => void localLoad()}>기기 기록 불러오기</button>
               <div className="menu-divider" />
@@ -732,7 +804,7 @@ export default function App() {
                   : '장비 구조 · 외형 개념'
                 : e.modal
                   ? e.run
-                    ? `${e.status === '기록 불러옴' ? '저장 결과 · ' : ''}판 FEM · ${e.run.model === 'impact-contact' ? '구형 접촉 근사' : '집단 이동 근사'}`
+                    ? `${e.status === '기록 불러옴' ? '저장 결과 · ' : ''}판 FEM · ${e.run.model === 'fem-dem-fluid' ? 'FEM+DEM+축약유동 근사' : e.run.model === 'impact-contact' ? '구형 접촉 근사' : '집단 이동 근사'}${e.run.dataOrigin === 'HYPOTHETICAL_SCENARIO' ? ' · ASSUMED' : ''}`
                     : '판 FEM · 초기 입자 배치'
                   : '연결 방식 기록 · 외형/치수 미보정'}
               {view.showMode && space === 'analyze' && !presentation && ' · 고유모드 1 µm 정규화'}
@@ -806,22 +878,11 @@ export default function App() {
                 </button>
               </div>
               <div className="layer-caption">
-                {space === 'analyze' && (
+                {(space === 'analyze' || clean) && (
                   <span>
-                    {
-                      {
-                        material: '재질',
-                        amplitude: '진폭',
-                        displacement: '변위',
-                        contour: '실수부 0 · 진폭 등고선',
-                        trace: '입자 궤적',
-                        density: '입자 밀도',
-                        mesh: 'FEM 메시',
-                        vector: '진폭² 기울기',
-                        velocity: '속도 진폭',
-                        acceleration: '가속도 진폭',
-                      }[layer]
-                    }
+                    {layerLabels[layer] ?? layer}
+                    {layer === 'airflow' &&
+                      ` (${(view.airflowView ?? 'lagrangian') === 'eulerian' ? '오일러 평균' : (view.airflowView ?? 'lagrangian') === 'oscillating' ? '순간 진동' : '라그랑주 평균'})`}
                   </span>
                 )}
                 <span>
@@ -831,40 +892,28 @@ export default function App() {
               </div>
             </div>
             {clean && (
-              <div className="presentation-shelf glass">
-                <span>{e.run ? '계산 결과 재생' : '장치 관찰'}</span>
-                <select
-                  aria-label="발표 기록"
-                  disabled={!e.records.some((r) => r.run)}
-                  value=""
-                  onChange={(ev) => {
-                    const r = e.records.find((r) => r.id === ev.target.value);
-                    if (r) loadRecord(r);
-                  }}
-                >
-                  <option value="">기록 선택</option>
-                  {e.records
-                    .filter((r) => r.run)
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} · {r.config.drive.frequency.toFixed(1)} Hz
-                      </option>
-                    ))}
-                </select>
-                <button onClick={() => setDirectorOpen((v) => !v)}>장면 연출</button>
-                <select
-                  aria-label="발표 카메라 시점"
-                  value=""
-                  onChange={(ev) => recallBookmark(ev.target.value)}
-                >
-                  <option value="">저장 시점</option>
-                  {bookmarks.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <PresentationOverlay
+                e={e}
+                view={view}
+                setView={setView}
+                field={physicalField}
+                analysisOptions={analysisOptions}
+                bookmarks={bookmarks}
+                chapterIndex={chapterIndex}
+                onSelectChapter={applyChapter}
+                autoAdvance={autoAdvance}
+                onToggleAutoAdvance={() => setAutoAdvance((v) => !v)}
+                chapterDurations={chapterDurations}
+                onChangeDuration={(id, sec) =>
+                  setChapterDurations((prev) => ({ ...prev, [id]: sec }))
+                }
+                onLoadRecord={loadRecord}
+                onRecallBookmark={recallBookmark}
+                onCapturePNG={() => void capture()}
+                onExportPackage={exportPresentationPackage}
+                onOpenDirector={() => setDirectorOpen((v) => !v)}
+                onExit={() => void exitPresentation()}
+              />
             )}
             {view.selected && (
               <div className="part-popover glass">
@@ -895,12 +944,6 @@ export default function App() {
                 <button onClick={e.cancel}>계산 취소</button>
               </div>
             )}
-            {clean && (
-              <button className="exit-presentation glass" onClick={() => void exitPresentation()}>
-                <X size={14} />
-                발표 종료
-              </button>
-            )}
           </section>
           <div className="scene-dock">
             {!clean && (
@@ -922,7 +965,15 @@ export default function App() {
                 )}
               </div>
             )}
-            <ParticleDisplay view={view} setView={setView} grains={e.config.grains} />
+            <ParticleDisplay
+              view={view}
+              setView={setView}
+              grains={e.config.grains}
+              onMacroPreset={() => {
+                film.stop();
+                api.current?.rig.preset('macro');
+              }}
+            />
             {directorOpen && (
               <DirectorControls
                 film={{ ...film, stop: stopSequence }}
@@ -1041,8 +1092,11 @@ export default function App() {
           )}
           <div className="model-caption">
             <span>
-              {e.config.plate.connection ? '유연 연결부 FEM' : '이상 고정 FEM 기준'} · 입자 비보정 ·
-              역패턴 검증 없음
+              {e.config.plate.connection ? '유연 연결부 FEM' : '이상 고정 FEM 기준'} ·{' '}
+              {e.config.grains.model === 'multiphysics'
+                ? 'FEM+DEM+축약유동 (EXPERIMENTAL APPROXIMATION)'
+                : '탐색 근사'}
+              {hasAssumedParticleProperties(e.config.grains) ? ' · 녹차 물성 ASSUMED' : ''}
             </span>
             <span className="offline-status">
               {offline === 'ready'
@@ -1089,18 +1143,20 @@ export default function App() {
           변위는 재료·치수·고정·구동 조건에 따라 달라집니다. 기본 장비의 치수와 물성은 실측 전
           설계값입니다.
         </p>
-        <h3>입자: 운동 근사</h3>
+        <h3>입자: FEM + DEM + 축약 유체 수송</h3>
         <p>
-          두 입자군의 입경·밀도·마찰·형태 계수는 독립적입니다. 입경은 지정 구간의 균등분포입니다.
-          집단 이동 근사와 소규모 구형 접촉 해석을 구분합니다. 접촉 해석은 도약·충돌·Coulomb
-          마찰·구의 회전을 적분하지만 입자 간 충돌·공기 유동은 계산하지 않습니다. 분리가 일어나지
-          않을 수도 있고, 실제 분리 효율을 예측하지 않습니다.
+          연구 중심 입자는 설탕(문헌 자당 밀도)과 녹차분말(실측 미확정)입니다. 다중물리(RESEARCH)
+          엔진은 3D 중력(장치 기울기 투영), 판-입자 충돌(정지/운동 마찰·구름 저항·비구형 접촉면
+          산란), Spatial Hash 기반 입자 간 3D DEM 충돌, 개방 경계 이탈(손실 질량 추적), 그리고
+          진동판 유도 Stokes 경계층·라그랑주 축약 유동을 적분합니다. 종별 임의 표적 힘은 사용하지
+          않으며, 분리되지 않거나 이탈하는 결과도 그대로 기록합니다.
         </p>
-        <h3>역 클라드니: 관측과 비교</h3>
+        <h3>역 클라드니 유동 모델의 범위 (EXPERIMENTAL APPROXIMATION)</h3>
         <p>
-          역패턴을 생성하는 검증된 유동 모델이 없습니다. 역 클라드니는 실측 사진·영상으로 비교하며,
-          생성한 역패턴을 계산 결과로 제시하지 않습니다. 사진·영상은 네 모서리를 지정해 판 좌표로
-          정합합니다.
+          실시간 3D Navier-Stokes CFD가 아니라 van Gerner 외(PRE 2010, JFM 2011)에 기반한 일방향
+          축약 경계층·스트리밍 수송 모델입니다. 오일러 평균 유속과 라그랑주 평균 수송 방향의 차이를
+          구분하며, 고농도 분말의 양방향 유동 변형이나 보정되지 않은 실제 장치의 분리 효율을
+          입증하지 않습니다.
         </p>
         <h3>표시와 계산</h3>
         <p>

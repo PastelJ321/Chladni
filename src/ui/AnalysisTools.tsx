@@ -8,13 +8,18 @@ import {
   DEFAULT_ANALYSIS,
   researchMetrics,
   repeatability,
+  separationTimeline,
   metricsCSV,
   type AnalysisOptions,
   type Region,
 } from '../analysis/metrics';
+import { computeDimensionlessSummary } from '../simulation/dimensionless';
 import { fieldAtRun } from '../simulation/particles';
 import { download } from '../io/session';
+import { SeparationStudies } from './SeparationStudies';
+
 const percent = (n: number | null) => (n == null ? '—' : `${(n * 100).toFixed(1)}%`);
+
 function DensityMap({
   data,
   color,
@@ -31,7 +36,7 @@ function DensityMap({
   return (
     <figure className="density-map">
       <svg viewBox={`0 0 ${n} ${n}`} role="img" aria-label={label}>
-        <rect width={n} height={n} fill="#092032" />
+        <rect width={n} height={n} fill="#0e161d" />
         {data.map((v, i) =>
           v > 0 ? (
             <rect
@@ -59,6 +64,7 @@ function DensityMap({
     </figure>
   );
 }
+
 export function AnalysisTools({
   e,
   view,
@@ -90,36 +96,73 @@ export function AnalysisTools({
       onOptionsChange?.(next);
     },
     sampleTime = e.playing ? Math.floor(e.time * 10) / 10 : e.time;
+
+  const activeField = e.run
+    ? e.run.config.drive.signal === 'sweep'
+      ? fieldAtRun(e.run, sampleTime)
+      : (field ?? fieldAtRun(e.run, sampleTime))
+    : (field ?? null);
+
   const stats = useMemo(
-    () =>
-      e.run
-        ? researchMetrics(
-            e.run,
-            sampleTime,
-            e.run.config.drive.signal === 'sweep'
-              ? fieldAtRun(e.run, sampleTime)
-              : (field ?? fieldAtRun(e.run, sampleTime)),
-            o,
-          )
-        : null,
-    [e.run, sampleTime, field, o],
+    () => (e.run ? researchMetrics(e.run, sampleTime, activeField, o) : null),
+    [e.run, sampleTime, activeField, o],
+  );
+  const timeline = useMemo(() => (e.run ? separationTimeline(e.run, o, 20) : []), [e.run, o]);
+  const dimensionless = useMemo(
+    () => computeDimensionlessSummary(e.config, activeField),
+    [e.config, activeField],
   );
   const repeated = useMemo(() => repeatability(e.records, e.config, o), [e.records, e.config, o]);
   const name = (i: number) => `${PARTICLE_PRESETS[materialId(e.config.grains, i as 0 | 1)].label}`;
+
   return (
     <aside className="analysis-tools">
       <div className="panel-heading">
-        <h2>결과 분석</h2>
+        <h2>정량 분리 분석</h2>
         <span>{stats ? `${stats.time.toFixed(2)} s` : '계산 대기'}</span>
       </div>
       <S
         label="분석 레이어"
         value={view.layer}
-        options={['material', 'amplitude', 'displacement', 'contour', 'trace', 'density'].map(
-          (id) => [id, layerLabels[id as keyof typeof layerLabels]],
-        )}
+        options={[
+          'material',
+          'amplitude',
+          'displacement',
+          'contour',
+          'zones',
+          'species-density',
+          'airflow',
+          'trace',
+          'contacts',
+          'edge-loss',
+          'density',
+        ].map((id) => [id, layerLabels[id as keyof typeof layerLabels]])}
         onChange={(id) => setView({ ...view, layer: id as ViewSettings['layer'] })}
       />
+      {view.layer === 'airflow' && (
+        <div className="airflow-mode-panel">
+          <S
+            label="유동장 표현 (축약 모델)"
+            value={view.airflowView ?? 'lagrangian'}
+            options={[
+              ['lagrangian', '라그랑주 평균 수송 u_L (경계층 내 → 배)'],
+              ['eulerian', '오일러 평균 유속 u_E (경계층 내 → 마디)'],
+              ['oscillating', '순간 진동 유동 u_1(t)'],
+            ]}
+            onChange={(v) =>
+              setView({
+                ...view,
+                airflowView: v as ViewSettings['airflowView'],
+              })
+            }
+          />
+          <p className="help">
+            EXPERIMENTAL APPROXIMATION · Stokes 경계층 δ=
+            {(dimensionless.stokesLayerM * 1e6).toFixed(0)} µm. 오일러 평균과 라그랑주 수송 방향의
+            반전을 비교하세요.
+          </p>
+        </div>
+      )}
       <label className="check">
         <input
           type="checkbox"
@@ -143,7 +186,7 @@ export function AnalysisTools({
             onChange={(v) => setView({ ...view, mode: +v })}
           />
           <p className="help">
-            최대 변위 1 µm로 정규화한 형상입니다. 통계는 실험 응답을 사용합니다.
+            최대 변위 1 µm로 정규화한 형상입니다. 통계는 강제 응답을 사용합니다.
           </p>
         </>
       )}
@@ -170,6 +213,49 @@ export function AnalysisTools({
         ]}
         onChange={setRegion}
       />
+
+      {/* Dimensionless Physics Parameters */}
+      <details className="dimensionless-panel" open>
+        <summary>
+          무차원 물리량 · Γ {dimensionless.maxGamma.toFixed(2)} · δ{' '}
+          {(dimensionless.stokesLayerM * 1e6).toFixed(0)} µm
+        </summary>
+        <div className="dim-grid">
+          {dimensionless.species.map((sp) => (
+            <div key={sp.species} className="dim-card">
+              <strong>
+                {sp.label} ({(sp.diameterM * 1e6).toFixed(0)} µm)
+              </strong>
+              <dl>
+                <div>
+                  <dt>완화시간 τp</dt>
+                  <dd>{(sp.relaxationTimeS * 1000).toFixed(1)} ms</dd>
+                </div>
+                <div>
+                  <dt>Stokes 수 St</dt>
+                  <dd>{sp.stokesNumber.toFixed(1)}</dd>
+                </div>
+                <div>
+                  <dt>입자 Re_p</dt>
+                  <dd>{sp.particleReynolds.toFixed(2)}</dd>
+                </div>
+                <div>
+                  <dt>d / δ</dt>
+                  <dd>{sp.boundaryLayerRatio.toFixed(2)}</dd>
+                </div>
+                {sp.bondNumber != null && (
+                  <div>
+                    <dt>응집 Bond 수</dt>
+                    <dd>{sp.bondNumber.toFixed(2)}</dd>
+                  </div>
+                )}
+              </dl>
+              <small>{sp.regimeNote}</small>
+            </div>
+          ))}
+        </div>
+      </details>
+
       <div className="section-heading">
         <h3>조건과 분포</h3>
       </div>
@@ -192,6 +278,7 @@ export function AnalysisTools({
         ]}
         onChange={(basis) => edit({ basis: basis as AnalysisOptions['basis'] })}
       />
+
       {stats ? (
         <>
           <div className="measurement-list">
@@ -200,33 +287,100 @@ export function AnalysisTools({
               .map((g) => (
                 <div key={g.species}>
                   <span>
-                    {name(g.species)} · {g.count.toLocaleString()}개 · {(g.mass * 1000).toFixed(3)}{' '}
-                    g
+                    {name(g.species)} · 잔존 {g.remainingCount.toLocaleString()}/
+                    {g.count.toLocaleString()}개 · {(g.remainingMass * 1000).toFixed(3)} g
                   </span>
                   <strong>
-                    {(g.meanDistance * 1000).toFixed(3)} <small>mm 평균 이동</small>
+                    {(g.meanDistance * 1000).toFixed(2)} <small>mm 이동</small>{' '}
+                    {g.lostCount > 0 && (
+                      <small className="loss-tag">이탈 {percent(g.lossFraction)}</small>
+                    )}
                   </strong>
                   <dl className="band-metrics">
                     <div>
-                      <dt>마디 주변</dt>
+                      <dt>마디 집적</dt>
                       <dd>
                         {percent(g.initialNodeFraction)} → {percent(g.nodeFraction)}
+                        {g.nodeAreaEnrichment != null && ` (${g.nodeAreaEnrichment.toFixed(2)}×)`}
                       </dd>
                     </div>
                     <div>
-                      <dt>배 주변</dt>
+                      <dt>중간 영역</dt>
+                      <dd>{percent(g.midFraction)}</dd>
+                    </div>
+                    <div>
+                      <dt>배 집적</dt>
                       <dd>
                         {percent(g.initialAntinodeFraction)} → {percent(g.antinodeFraction)}
+                        {g.antinodeAreaEnrichment != null &&
+                          ` (${g.antinodeAreaEnrichment.toFixed(2)}×)`}
                       </dd>
                     </div>
                     <div>
-                      <dt>초기 대비 분포 TV</dt>
+                      <dt>초기 대비 TV</dt>
                       <dd>{g.distributionChange?.toFixed(3) ?? '—'}</dd>
+                    </div>
+                    {g.maxHopHeight > 0 && (
+                      <div>
+                        <dt>도약 높이</dt>
+                        <dd>최대 {(g.maxHopHeight * 1000).toFixed(2)} mm</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>경계 손실</dt>
+                      <dd>
+                        {g.lostCount}개 ({percent(g.lossMassFraction)})
+                      </dd>
                     </div>
                   </dl>
                 </div>
               ))}
           </div>
+
+          {/* Node & Antinode Zone Purity / Recovery table */}
+          {stats.bandAvailable && (
+            <div className="zone-purity-box">
+              <div className="zone-area-note">
+                면적비: 마디 {percent(stats.zones.areaFractions?.nodeArea ?? null)} · 중간{' '}
+                {percent(stats.zones.areaFractions?.midArea ?? null)} · 배{' '}
+                {percent(stats.zones.areaFractions?.antinodeArea ?? null)}
+              </div>
+              <table className="zone-table">
+                <thead>
+                  <tr>
+                    <th>영역</th>
+                    <th>{name(0)} 순도/회수</th>
+                    <th>{name(1)} 순도/회수</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>마디</td>
+                    <td>
+                      {percent(stats.zones.node.species[0].purity)} /{' '}
+                      {percent(stats.zones.node.species[0].recovery)}
+                    </td>
+                    <td>
+                      {percent(stats.zones.node.species[1].purity)} /{' '}
+                      {percent(stats.zones.node.species[1].recovery)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>배</td>
+                    <td>
+                      {percent(stats.zones.antinode.species[0].purity)} /{' '}
+                      {percent(stats.zones.antinode.species[0].recovery)}
+                    </td>
+                    <td>
+                      {percent(stats.zones.antinode.species[1].purity)} /{' '}
+                      {percent(stats.zones.antinode.species[1].recovery)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+
           {!stats.bandAvailable && (
             <p className="help">응답 진폭이 0이므로 마디·배 비율을 정의하지 않습니다.</p>
           )}
@@ -237,6 +391,71 @@ export function AnalysisTools({
               {stats.speciesDistance?.toFixed(3) ?? '—'}
             </strong>
           </div>
+
+          {/* Real Data Separation Time-Evolution SVG Graph */}
+          {timeline.length >= 2 && (
+            <figure className="timeline-chart">
+              <svg viewBox="0 0 260 96" role="img" aria-label="시간별 분리도 변화 그래프">
+                <rect x="26" y="8" width="226" height="64" fill="#111820" />
+                {[0, 0.5, 1].map((v) => (
+                  <g key={v}>
+                    <line
+                      x1="26"
+                      x2="252"
+                      y1={72 - v * 64}
+                      y2={72 - v * 64}
+                      stroke="#2a3642"
+                      strokeDasharray={v === 0 ? undefined : '2 2'}
+                    />
+                    <text x="22" y={75 - v * 64} textAnchor="end" fontSize="8" fill="#8b9aa7">
+                      {v.toFixed(1)}
+                    </text>
+                  </g>
+                ))}
+                <path
+                  fill="none"
+                  stroke="#70b9bd"
+                  strokeWidth="1.7"
+                  d={timeline
+                    .map((pt, i) => {
+                      const x = 26 + (i / (timeline.length - 1)) * 226;
+                      const y = 72 - Math.max(0, Math.min(1, pt.speciesDistance ?? 0)) * 64;
+                      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                    })
+                    .join(' ')}
+                />
+                <path
+                  fill="none"
+                  stroke="#e2a84b"
+                  strokeWidth="1.3"
+                  d={timeline
+                    .map((pt, i) => {
+                      const x = 26 + (i / (timeline.length - 1)) * 226;
+                      const y = 72 - Math.max(0, Math.min(1, pt.nodeFracA ?? 0)) * 64;
+                      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                    })
+                    .join(' ')}
+                />
+                <path
+                  fill="none"
+                  stroke="#52b788"
+                  strokeWidth="1.3"
+                  d={timeline
+                    .map((pt, i) => {
+                      const x = 26 + (i / (timeline.length - 1)) * 226;
+                      const y = 72 - Math.max(0, Math.min(1, pt.antinodeFracB ?? 0)) * 64;
+                      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+                    })
+                    .join(' ')}
+                />
+                <text x="139" y="88" textAnchor="middle" fontSize="8" fill="#9fb0bd">
+                  0 → {timeline.at(-1)!.time.toFixed(1)} s · 청록=TV · 황색={name(0)}마디 · 녹색=
+                  {name(1)}배
+                </text>
+              </svg>
+            </figure>
+          )}
+
           <div className="density-pair">
             {stats.groups
               .filter((g) => g.count > 0)
@@ -245,14 +464,14 @@ export function AnalysisTools({
                   key={g.species}
                   label={`${name(g.species)} 공간 밀도`}
                   data={o.basis === 'mass' ? g.massDensity : g.density}
-                  color={g.species ? '#c8d9da' : '#d7a363'}
+                  color={g.species ? '#52b788' : '#e2a84b'}
                   roi={o.roi}
                 />
               ))}
           </div>
           <p className="help">
-            {o.bins}×{o.bins} 격자 · 각 입자군 내부 최댓값으로 표시. TV는 0이면 같은 분포, 1이면
-            겹치지 않는 분포입니다. 유한 표본의 차이도 포함합니다.
+            {o.bins}×{o.bins} 격자 · 잔존 입자 기준. TV=0(동일 분포) ~ 1(완전 분리). 이탈 입자는
+            초기 분모에 유지됩니다.
           </p>
           <details className="analysis-definition">
             <summary>마디·배의 집계 기준</summary>
@@ -282,8 +501,7 @@ export function AnalysisTools({
             </label>
             <p className="help">
               같은 시점의 FEM 진폭장으로 초기·현재 위치를 분류합니다. 분모는 해당 입자군의 초기 투입{' '}
-              {o.basis === 'mass' ? '총질량' : '개수'}입니다. 엄밀한 영변위 선까지의 거리나 실물
-              분리 효율을 뜻하지 않습니다.
+              {o.basis === 'mass' ? '총질량' : '개수'}입니다.
             </p>
           </details>
           <details className="roi-analysis" open>
@@ -360,14 +578,18 @@ export function AnalysisTools({
             분석 CSV 저장
           </button>
           <p className="help">
-            직접 적분한 입자만 집계합니다. 비보정 이동 근사이며 무분리 결과도 그대로 기록합니다.
+            직접 적분한 입자만 집계합니다. 분리되지 않은 결과도 조작 없이 그대로 표시합니다.
           </p>
         </>
       ) : (
         <p className="help">
-          입자 실험을 실행하면 마디·배 비율, 분포 변화와 회수 구역을 분석할 수 있습니다.
+          입자 실험을 실행하면 마디·배 순도/회수율, TV 분리도, 시간 변화 및 경계 이탈을 분석할 수
+          있습니다.
         </p>
       )}
+
+      <SeparationStudies e={e} analysisOptions={o} />
+
       <details className="advanced-settings">
         <summary>추가 분석 레이어</summary>
         <S

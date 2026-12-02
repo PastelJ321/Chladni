@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Config } from '../experiment/types';
 import { validateConfig } from '../experiment/config';
 import {
+  APPARATUS_SENSITIVITY_SCENARIOS,
   applyDeviceProfile,
   createDeviceProfile,
   DEVICE_PRESETS,
@@ -334,7 +335,7 @@ export function DeviceProfilePanel({
       <div className="device-summary">
         <strong>
           {draft.kind === 'as-built'
-            ? '실제 장치 기록'
+            ? `실제 장치 기록${draft.versionLabel ? ` (${draft.versionLabel})` : ''}`
             : draft.kind === 'proposal'
               ? '미제작 개선안'
               : '개념 장치'}
@@ -343,7 +344,31 @@ export function DeviceProfilePanel({
           {draft.construction === 'adhesive' ? '무관통 판 · 접착/임시 연결' : '관통 체결 개념'}
         </span>
         <p>{deviceCalculationStatus(config.device ?? draft, config.plate.connection).label}</p>
+        <p>{deviceCalculationStatus(config.device ?? draft, config.plate.connection).tiltLinked}</p>
       </div>
+      <details className="device-scenarios">
+        <summary>실패 원인 민감도 비교 프리셋</summary>
+        <p className="help">
+          수평 불량·편심·접착 강성 저하의 영향을 이상 조건과 즉시 비교합니다(가정 시나리오).
+        </p>
+        <div className="scenario-list">
+          {APPARATUS_SENSITIVITY_SCENARIOS.map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              title={sc.description}
+              onClick={() => {
+                const next = sc.apply(config);
+                validateConfig(next);
+                onChange(next);
+                setNotice(`민감도 시나리오 적용: ${sc.label}`);
+              }}
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
+      </details>
       <details className="device-editor">
         <summary>장치 기록·측정값</summary>
         <label>
@@ -507,8 +532,8 @@ export function DeviceProfilePanel({
             />
           </label>
           <p className="help">
-            기울기·비대칭·접착 파손은 기록과 장면에만 반영합니다. 선형 판 해석에는 포함하지
-            않습니다.
+            정적 기울기(tiltX, tiltY)는 3D 판 회전 및 입자 중력 벡터에 직접 연동됩니다. 비선형 접착
+            파손과 동적 유격 흔들림은 선형 FEM 해석에 포함하지 않습니다.
           </p>
         </details>
         <details>
