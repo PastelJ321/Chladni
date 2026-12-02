@@ -3,6 +3,8 @@ import type { InstrumentAssetManifest } from '../scene/assetContract';
 import { validateInstrumentAssetManifest } from '../scene/assetContract';
 
 export type MeasurementSource = 'measured' | 'estimated' | 'default' | 'unknown';
+export type ConnectorStyle = 'wood-glue' | 'box-tape' | 'thin-wood' | 'bolted';
+
 export interface Measurement {
   value: number | null;
   source: MeasurementSource;
@@ -34,6 +36,8 @@ export interface DeviceProfile {
   name: string;
   kind: 'as-built' | 'proposal' | 'ideal';
   construction: 'adhesive' | 'bolted';
+  connectorStyle?: ConnectorStyle;
+  versionLabel?: string;
   date: string | null;
   calculationAssumption: 'ideal-reference' | 'compliant';
   plate: {
@@ -81,9 +85,11 @@ export interface DeviceProfile {
 }
 
 export const DEVICE_PRESETS = [
-  { id: 'current', label: '현재 실험 장치', kind: 'as-built' },
-  { id: 'reinforced', label: '연결부 보강 설계', kind: 'proposal' },
-  { id: 'ideal', label: '이상 체결 장치', kind: 'ideal' },
+  { id: 'current', label: '현재 장치 · v2 나무토막+글루건', kind: 'as-built' },
+  { id: 'box-v1', label: '초기 장치 · v1 박스 접착 (박리 기록)', kind: 'as-built' },
+  { id: 'small-plate', label: '추가 실험 · v3 소형 알루미늄판', kind: 'as-built' },
+  { id: 'reinforced', label: '개선 검토안 · 얇은 나무 보강', kind: 'proposal' },
+  { id: 'ideal', label: '이상 체결 기준 · 볼트 고정', kind: 'ideal' },
 ] as const;
 
 export function measurement(
@@ -95,18 +101,29 @@ export function measurement(
   return { value, source, uncertainty: null, unit, reference };
 }
 
-/** Only user-supplied observations are populated. Unknown apparatus dimensions stay null. */
+/** Only user-supplied qualitative observations are populated. Unknown apparatus dimensions stay null. */
 export function createDeviceProfile(id: string = 'current', plate?: Plate): DeviceProfile {
   const ideal = id === 'ideal',
-    proposal = id === 'reinforced';
+    proposal = id === 'reinforced',
+    boxV1 = id === 'box-v1',
+    smallPlate = id === 'small-plate';
   const knownDesign = (unit: string, value: number) =>
     measurement(unit, value, 'default', '계산 설계 프리셋 · 실측 아님');
+  const connectorStyle: ConnectorStyle = ideal
+    ? 'bolted'
+    : proposal
+      ? 'thin-wood'
+      : boxV1
+        ? 'box-tape'
+        : 'wood-glue';
   const result: DeviceProfile = {
     schema: 'chladni/device/1',
     id,
     name: DEVICE_PRESETS.find((p) => p.id === id)?.label ?? '사용자 장치',
     kind: ideal ? 'ideal' : proposal ? 'proposal' : 'as-built',
     construction: ideal ? 'bolted' : 'adhesive',
+    connectorStyle,
+    versionLabel: ideal ? 'REF' : proposal ? 'PROPOSAL' : boxV1 ? 'v1' : smallPlate ? 'v3' : 'v2',
     date: null,
     calculationAssumption: 'ideal-reference',
     plate: {
@@ -115,11 +132,13 @@ export function createDeviceProfile(id: string = 'current', plate?: Plate): Devi
       thickness: ideal ? knownDesign('m', plate?.thickness ?? 0.002) : measurement('m'),
       mass: measurement('kg'),
       material: 'aluminum',
-      reference: '사용자 제공: 알루미늄판 · 규격 미제공',
+      reference: smallPlate
+        ? '사용자 제공: 소형 알루미늄판 추가 실험 · 정확 치수 미측정(UNKNOWN)'
+        : '사용자 제공: 접착식 알루미늄판(무관통) · 규격 미측정(UNKNOWN)',
     },
     speaker: {
       model: '',
-      reference: '',
+      reference: '스피커 + 신호 발생 앱 + 앰프 구동 · 모델·전달함수 미측정',
       power: measurement('W'),
       impedance: measurement('Ω'),
       diameter: measurement('m'),
@@ -140,25 +159,43 @@ export function createDeviceProfile(id: string = 'current', plate?: Plate): Devi
       contactWidth: measurement('m'),
       contactHeight: measurement('m'),
       attachment: ideal
-        ? '볼트·와셔 체결 개념'
+        ? '중앙 볼트·와셔 관통 체결 개념 (이상 기준)'
         : proposal
-          ? '접착 보강 검토안 · 제작/성능 미확인'
-          : '우드락·테이프 임시 연결 · 판 관통 구멍 없음',
+          ? '얇은 나무 부재를 이용한 접착 보강 검토안 · 판 무관통 · 제작/성능 미확인'
+          : boxV1
+            ? '박스 기반 중앙 연결부 · 진동 구동 중 접착 박리 문제 발생'
+            : smallPlate
+              ? '나무토막·글루건 중앙 접착 · 소형 알루미늄판 적용 · 판 무관통'
+              : '글루건 + 나무토막 기반 중앙 연결부 · 판에 직접 구멍을 뚫지 못한 접착 조건',
     },
-    support: ideal ? '이상적인 중앙 지지 개념' : '상세 규격 미기록',
+    support: ideal
+      ? '이상적인 수평 중앙 지지 개념'
+      : '스피커 기반 진동 발생(신호 발생 앱 + 앰프) · 수평계/상세 지지 규격 미기록',
     tiltX: measurement('deg'),
     tiltY: measurement('deg'),
-    notes: '',
+    notes: boxV1
+      ? '초기 박스 기반 연결 구조에서 구동 중 접착부 박리 및 흔들림 발생. 이후 나무토막+글루건 구조로 변경.'
+      : smallPlate
+        ? '소형 알루미늄판 추가 실험 기록용 프로필. 실제 가로·세로·두께·질량 실측 입력 필요.'
+        : '',
     evidence: [],
     observations: [],
   };
-  if (!ideal && !proposal)
+  if (id === 'current') {
+    // Indices [0] (100 Hz sugar) and [1] (green tea instability, null Hz) preserve historical contract
+    // while recording all five confirmed qualitative user observations (A, D, B, C, E).
     result.observations = [
       {
         id: 'reported-sugar-100hz',
         particle: '설탕',
-        frequency: measurement('Hz', 100, 'estimated', '사용자 제공 예비실험 기록 · 신호원 설정값'),
-        description: '중앙 사각형과 X자 패턴을 한 차례 관찰. 연결부 불안정 이후 재현하지 못함.',
+        frequency: measurement(
+          'Hz',
+          100,
+          'estimated',
+          'OBSERVATION A · 사용자 정성 보고 · 신호 발생 앱 설정값',
+        ),
+        description:
+          'OBSERVATION A: 중앙 사각형과 X자 형태 관찰. 연결부 불안정 이후 재현되지 않음.',
         reproduced: 'no',
         date: null,
         source: 'user-report',
@@ -167,14 +204,146 @@ export function createDeviceProfile(id: string = 'current', plate?: Plate): Devi
         id: 'reported-tea-instability',
         particle: '녹차분말',
         frequency: measurement('Hz'),
-        description: '최근 실험에서 연결부의 구조적 불안정성을 관찰. 주파수·입경·측정값 미제공.',
+        description:
+          'OBSERVATION D: 녹차분말 예비실험에서 장치의 구조적 불안정성 관찰. 주파수·입경·입자 밀도 실측값 미제공.',
         reproduced: 'unconfirmed',
         date: null,
         source: 'user-report',
       },
+      {
+        id: 'reported-sugar-220hz',
+        particle: '설탕',
+        frequency: measurement(
+          'Hz',
+          220,
+          'estimated',
+          'OBSERVATION B · 사용자 정성 보고 · 신호 발생 앱 설정값',
+        ),
+        description: 'OBSERVATION B: 중앙 및 양옆의 세 개 긴 선 형태 관찰. 정성적 사용자 보고.',
+        reproduced: 'unconfirmed',
+        date: null,
+        source: 'user-report',
+      },
+      {
+        id: 'reported-sugar-250hz',
+        particle: '설탕',
+        frequency: measurement(
+          'Hz',
+          250,
+          'estimated',
+          'OBSERVATION C · 사용자 정성 보고 · 신호 발생 앱 설정값',
+        ),
+        description: 'OBSERVATION C: 중앙 집적 이후 원형에 가까운 분포 관찰. 정성적 사용자 보고.',
+        reproduced: 'unconfirmed',
+        date: null,
+        source: 'user-report',
+      },
+      {
+        id: 'reported-sugar-recent-prelim',
+        particle: '설탕',
+        frequency: measurement('Hz'),
+        description:
+          'OBSERVATION E: 최근 설탕 예비실험에서 입자의 이동은 관찰했으나 명확한 패턴 형성은 관찰하지 못함.',
+        reproduced: 'no',
+        date: null,
+        source: 'user-report',
+      },
     ];
+  } else if (boxV1) {
+    result.observations = [
+      {
+        id: 'reported-box-delamination',
+        particle: '장치 구조',
+        frequency: measurement('Hz'),
+        description: '박스 기반 접착 연결부의 박리 및 수평 유지 실패 기록.',
+        reproduced: 'yes',
+        date: null,
+        source: 'user-report',
+      },
+    ];
+  }
   return result;
 }
+
+export interface ApparatusSensitivityScenario {
+  id: string;
+  label: string;
+  description: string;
+  apply: (config: Config) => Config;
+}
+
+/** Explicit sensitivity comparison scenarios for failure-mode exploration (Section 08). */
+export const APPARATUS_SENSITIVITY_SCENARIOS: ApparatusSensitivityScenario[] = [
+  {
+    id: 'ideal-level',
+    label: '이상적 수평 상태',
+    description: '기울기 0°, 중앙 대칭 지지(0.50, 0.50), 이상 고정 기준',
+    apply: (base) => {
+      const p = createDeviceProfile('ideal', base.plate);
+      p.tiltX = measurement('deg', 0, 'default', '수평 기준 시나리오');
+      p.tiltY = measurement('deg', 0, 'default', '수평 기준 시나리오');
+      return applyDeviceProfile(base, p);
+    },
+  },
+  {
+    id: 'slight-tilt',
+    label: '미세한 기울기 (0.8° / 0.4°)',
+    description: '수평 불량 시나리오: 정적 기울기가 3D 중력 벡터에 투영되어 편향·이탈 유발',
+    apply: (base) => {
+      const p = structuredClone(base.device ?? createDeviceProfile('current', base.plate));
+      p.tiltX = measurement('deg', 0.8, 'estimated', '민감도 비교 시나리오 (가정 기울기)');
+      p.tiltY = measurement('deg', 0.4, 'estimated', '민감도 비교 시나리오 (가정 기울기)');
+      return applyDeviceProfile(base, p);
+    },
+  },
+  {
+    id: 'eccentric-support',
+    label: '연결부 편심 (0.46, 0.53)',
+    description: '글루건 접착 위치 오차 시나리오: 중심 편심으로 비대칭 모드 및 편향 발생',
+    apply: (base) => {
+      const p = structuredClone(base.device ?? createDeviceProfile('current', base.plate));
+      p.connector.positionX = measurement('Lx', 0.46, 'estimated', '민감도 비교 · 가정 편심');
+      p.connector.positionY = measurement('Ly', 0.53, 'estimated', '민감도 비교 · 가정 편심');
+      p.tiltX = measurement('deg', 0, 'estimated', '편심 단독 효과 분리');
+      p.tiltY = measurement('deg', 0, 'estimated', '편심 단독 효과 분리');
+      return applyDeviceProfile(base, p);
+    },
+  },
+  {
+    id: 'low-stiffness-connector',
+    label: '낮은 연결부 강성 (접착 이완 가정)',
+    description: '가정 유연 연결부: kz=8,000 N/m, kr=4 N·m/rad (가정 기반 민감도 탐색)',
+    apply: (base) => {
+      const p = structuredClone(base.device ?? createDeviceProfile('current', base.plate));
+      p.calculationAssumption = 'compliant';
+      p.connector.kz = measurement('N/m', 8000, 'estimated', '접착 이완 민감도 가정값');
+      p.connector.krx = measurement('N·m/rad', 4, 'estimated', '접착 이완 민감도 가정값');
+      p.connector.kry = measurement('N·m/rad', 4, 'estimated', '접착 이완 민감도 가정값');
+      p.connector.cz = measurement('N·s/m', 0.4, 'estimated', '접착 감쇠 민감도 가정값');
+      p.connector.contactWidth = measurement('m', 0.03, 'estimated', '접착 패치 가정 크기');
+      p.connector.contactHeight = measurement('m', 0.03, 'estimated', '접착 패치 가정 크기');
+      p.connector.mass = measurement('kg', 0.015, 'estimated', '나무토막·글루건 가정 질량');
+      return applyDeviceProfile(base, p);
+    },
+  },
+  {
+    id: 'reinforced-connector',
+    label: '보강된 연결 구조 (얇은 나무 검토안)',
+    description: '가정 보강 연결부: kz=120,000 N/m, kr=80 N·m/rad (가정 기반 비교안)',
+    apply: (base) => {
+      const p = createDeviceProfile('reinforced', base.plate);
+      p.calculationAssumption = 'compliant';
+      p.connector.kz = measurement('N/m', 120000, 'estimated', '얇은 나무 보강 검토 가정값');
+      p.connector.krx = measurement('N·m/rad', 80, 'estimated', '얇은 나무 보강 검토 가정값');
+      p.connector.kry = measurement('N·m/rad', 80, 'estimated', '얇은 나무 보강 검토 가정값');
+      p.connector.cz = measurement('N·s/m', 0.15, 'estimated', '보강 연결 감쇠 가정값');
+      p.connector.contactWidth = measurement('m', 0.045, 'estimated', '넓은 보강 패치 가정');
+      p.connector.contactHeight = measurement('m', 0.045, 'estimated', '넓은 보강 패치 가정');
+      p.connector.mass = measurement('kg', 0.012, 'estimated', '얇은 나무 부재 가정 질량');
+      return applyDeviceProfile(base, p);
+    },
+  },
+];
 
 export function allDeviceMeasurements(p: DeviceProfile): Measurement[] {
   return [
@@ -208,6 +377,7 @@ export function allDeviceMeasurements(p: DeviceProfile): Measurement[] {
     ...p.observations.map((o) => o.frequency),
   ];
 }
+
 export function validateDeviceProfile(value: unknown): asserts value is DeviceProfile {
   const p = value as DeviceProfile;
   if (
@@ -273,6 +443,9 @@ export function validateDeviceProfile(value: unknown): asserts value is DevicePr
   for (const m of [p.connector.positionX, p.connector.positionY])
     if (m.value !== null && (m.value < 0 || m.value > 1))
       throw Error('연결 위치는 0–1 사이입니다.');
+  for (const m of [p.tiltX, p.tiltY])
+    if (m.value !== null && (m.value < -30 || m.value > 30))
+      throw Error('장치 기울기는 -30°에서 +30° 사이로 입력하세요.');
   if (p.date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(p.date))
     throw Error('장치 기록 날짜를 확인하세요.');
   for (const e of p.evidence)
@@ -312,6 +485,9 @@ export function validateDeviceProfile(value: unknown): asserts value is DevicePr
 }
 
 export function deviceCalculationStatus(p: DeviceProfile, connection?: Plate['connection']) {
+  const tiltActive =
+    (p.tiltX.value != null && p.tiltX.value !== 0) ||
+    (p.tiltY.value != null && p.tiltY.value !== 0);
   return {
     label:
       p.calculationAssumption === 'compliant'
@@ -321,13 +497,17 @@ export function deviceCalculationStatus(p: DeviceProfile, connection?: Plate['co
             ? '실측 연결부 · 선형 근사'
             : '등가 연결부 · 미보정'
         : '이상 고정 기준 · 실물 연결부 미반영',
+    tiltLinked: tiltActive
+      ? `기울기(${(p.tiltX.value ?? 0).toFixed(2)}°, ${(p.tiltY.value ?? 0).toFixed(2)}°) → 3D 입자 중력 연동`
+      : '수평 기준 (기울기 0°)',
     excluded: [
-      '스피커 전기·기계 전달함수',
-      '접착 파손·기울기·비대칭',
-      '임시 지지부의 비선형 흔들림',
+      '스피커 전기·기계 실측 전달함수',
+      '글루건 접착부 비선형 박리·파손',
+      '연결부 유격에 의한 비정상 흔들림',
     ],
   };
 }
+
 /** Only quantities actually mapped into the plate solve; notes and evidence never replace a fit. */
 export function devicePhysicsKey(p: DeviceProfile) {
   return JSON.stringify([
@@ -349,8 +529,11 @@ export function devicePhysicsKey(p: DeviceProfile) {
         'contactHeight',
       ] as const
     ).map((k) => p.connector[k].value),
+    p.tiltX.value,
+    p.tiltY.value,
   ]);
 }
+
 export function applyDeviceProfile(config: Config, profile: DeviceProfile): Config {
   validateDeviceProfile(profile);
   const next: Config = structuredClone(config);
@@ -358,7 +541,7 @@ export function applyDeviceProfile(config: Config, profile: DeviceProfile): Conf
   const library = new Map((config.deviceLibrary ?? []).map((p) => [p.id, p]));
   if (config.device) library.set(config.device.id, config.device);
   library.set(profile.id, profile);
-  if (library.size > 8) throw Error('장치 프로필은 세션당 최대 8개입니다.');
+  if (library.size > 10) throw Error('장치 프로필은 세션당 최대 10개입니다.');
   next.deviceLibrary = Array.from(library.values(), (p) => structuredClone(p));
   for (const key of ['width', 'height', 'thickness'] as const)
     if (profile.plate[key].value !== null) next.plate[key] = profile.plate[key].value;
@@ -384,6 +567,15 @@ export function applyDeviceProfile(config: Config, profile: DeviceProfile): Conf
     next.plate.supportX = profile.connector.positionX.value;
   if (profile.connector.positionY.value !== null)
     next.plate.supportY = profile.connector.positionY.value;
+
+  // Link static tilt angles directly into plate config so particle gravity vector rotates accurately.
+  if (profile.tiltX.value !== null && profile.tiltX.value !== 0)
+    next.plate.tiltX = profile.tiltX.value;
+  else delete next.plate.tiltX;
+  if (profile.tiltY.value !== null && profile.tiltY.value !== 0)
+    next.plate.tiltY = profile.tiltY.value;
+  else delete next.plate.tiltY;
+
   next.plate.boundary = 'center';
   delete next.plate.connection;
   if (profile.calculationAssumption === 'compliant') {
