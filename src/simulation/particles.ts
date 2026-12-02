@@ -2,8 +2,16 @@ import { seededRandom } from '../concept/physics';
 import type { Config, Field, GrainFrame, ModalResult, Run } from '../experiment/types';
 import { configKey, particleGroup } from '../experiment/config';
 import { responseField, sampleGrid } from '../solver/response';
-import { numberRatio, pendingParticles } from '../particles/presets';
+import {
+  hasAssumedParticleProperties,
+  numberRatio,
+  pendingParticles,
+  sampleParticleDiameter,
+} from '../particles/presets';
 import { simulateContact } from './contact';
+import { computeDimensionlessSummary } from './dimensionless';
+import { simulateMultiphysics } from './multiphysics';
+
 export function initialParticles(c: Config) {
   const g = c.grains,
     rand = seededRandom(g.seed),
@@ -12,20 +20,48 @@ export function initialParticles(c: Config) {
     diameters: number[] = [],
     masses: number[] = [];
   const ratio = numberRatio(g);
+  const group0 = particleGroup(g, 0),
+    group1 = particleGroup(g, 1);
+  let mass0 = 0,
+    mass1 = 0;
+
   for (let i = 0; i < g.count; i++) {
-    const salt = g.kind === 'salt' || (g.kind === 'mixture' && rand() < ratio);
-    species.push(salt ? 1 : 0);
-    const group = particleGroup(g, salt ? 1 : 0);
-    const diameter = group.diameter * (1 + group.spread * (2 * rand() - 1));
+    const uSpecies = rand(),
+      uD1 = rand(),
+      uD2 = rand(),
+      uPos1 = rand(),
+      uPos2 = rand();
+
+    let isSecond = false;
+    if (g.kind === 'salt') {
+      isSecond = true;
+    } else if (g.kind === 'mixture') {
+      if (g.ratioBasis === 'mass') {
+        if (g.ratio <= 0) isSecond = false;
+        else if (g.ratio >= 1) isSecond = true;
+        else if (mass0 === 0 && mass1 === 0) isSecond = uSpecies < ratio;
+        else isSecond = mass1 / (mass0 + mass1) < g.ratio;
+      } else {
+        isSecond = uSpecies < ratio;
+      }
+    }
+
+    species.push(isSecond ? 1 : 0);
+    const group = isSecond ? group1 : group0;
+    const diameter = sampleParticleDiameter(group, uD1, uD2);
+    const m = (group.density * Math.PI * diameter ** 3) / 6;
     diameters.push(diameter);
-    masses.push((group.density * Math.PI * diameter ** 3) / 6);
-    let x = rand(),
-      y = rand();
+    masses.push(m);
+    if (isSecond) mass1 += m;
+    else mass0 += m;
+
+    let x = uPos1,
+      y = uPos2;
     if (g.distribution !== 'uniform') {
       const spot =
         g.distribution === 'paint' && g.spots.length ? g.spots[i % g.spots.length] : [0.5, 0.5];
-      const angle = rand() * 2 * Math.PI,
-        r = Math.sqrt(rand()) * 0.06;
+      const angle = uPos1 * 2 * Math.PI,
+        r = Math.sqrt(uPos2) * 0.06;
       x = spot[0] + Math.cos(angle) * r;
       y = spot[1] + Math.sin(angle) * r;
     }
@@ -38,12 +74,15 @@ export function initialParticles(c: Config) {
   }
   return { positions, species, diameters, masses };
 }
+
 export function simulateParticles(
   c: Config,
   modal: ModalResult,
   progress: (v: number) => void = () => {},
 ): Run {
   if (pendingParticles(c.grains)) throw Error('선택한 입자의 평균 입경과 입자 밀도를 입력하세요.');
+  if (c.grains.model === 'multiphysics')
+    return simulateMultiphysics(c, modal, initialParticles(c), progress);
   if (c.grains.model === 'contact') return simulateContact(c, modal, initialParticles(c), progress);
   const start = performance.now(),
     initial = initialParticles(c),
@@ -73,6 +112,10 @@ export function simulateParticles(
   const steps = Math.round(c.drive.duration / dt);
   // 96 MiB recording budget; integration accuracy is unchanged. Actual recording rate is stored.
   const stride = Math.max(6, Math.ceil((steps * g.count * 3 * 4) / (96 * 1024 * 1024)));
+  const tiltXRad = ((c.plate.tiltX ?? 0) * Math.PI) / 180,
+    tiltYRad = ((c.plate.tiltY ?? 0) * Math.PI) / 180;
+  const tiltAx = 9.80665 * Math.sin(tiltXRad),
+    tiltAy = 9.80665 * Math.sin(tiltYRad);
   let maxGamma = 0;
   for (let step = 1; step <= steps; step++) {
     const fieldIndex = (step / steps) * (fields.length - 1),
@@ -101,8 +144,8 @@ export function simulateParticles(
       const group = groups[initial.species[i]];
       const mobility =
         (((g.transport * initial.diameters[i] ** 2) / (group.friction + 0.1)) * gate) / group.shape;
-      let tx = -mobility * gradX,
-        ty = -mobility * gradY;
+      let tx = -mobility * gradX + tiltAx * gate * 0.015,
+        ty = -mobility * gradY + tiltAy * gate * 0.015;
       const speed = Math.hypot(tx, ty);
       if (speed > 0.03) {
         tx *= 0.03 / speed;
@@ -141,7 +184,11 @@ export function simulateParticles(
   }
   return {
     source: 'approximation',
+    dataOrigin: hasAssumedParticleProperties(c.grains)
+      ? 'HYPOTHETICAL_SCENARIO'
+      : 'PARTICLE_SIMULATION',
     model: 'cycle-averaged-drift',
+    engineVersion: 'drift/1.0',
     key: configKey(c),
     config: structuredClone(c),
     fields,
@@ -153,6 +200,7 @@ export function simulateParticles(
     dt,
     recordHz: 120 / stride,
     precision: 'float32',
+    dimensionless: computeDimensionlessSummary(c, fields[0]),
     motion: {
       state:
         (c.drive.kind === 'base' ? c.drive.displacement : c.drive.force) === 0
@@ -170,6 +218,7 @@ export function simulateParticles(
     elapsedMs: performance.now() - start,
   };
 }
+
 /** Bracket actual timestamps, including nonuniform final checkpoints. No source frame is modified. */
 export function framePair(run: Run, time: number) {
   const t = Math.max(0, Math.min(run.frames.at(-1)!.time, Number.isFinite(time) ? time : 0));
@@ -185,6 +234,7 @@ export function framePair(run: Run, time: number) {
     b = run.frames[Math.min(run.frames.length - 1, lo + 1)];
   return { a, b, index: lo, alpha: a === b ? 0 : (t - a.time) / (b.time - a.time), time: t };
 }
+
 export function frameAt(run: Run, time: number, out?: GrainFrame): GrainFrame {
   const p = framePair(run, time);
   if (p.alpha === 0) return p.a;
@@ -203,8 +253,14 @@ export function frameAt(run: Run, time: number, out?: GrainFrame): GrainFrame {
     for (let i = 0; i < f.heights.length; i++)
       f.heights[i] = p.a.heights[i] + (p.b.heights[i] - p.a.heights[i]) * p.alpha;
   }
+  if (p.a.active && p.b.active) {
+    f.active ??= new Uint8Array(p.a.active.length);
+    for (let i = 0; i < f.active.length; i++)
+      f.active[i] = p.alpha < 0.5 ? p.a.active[i] : p.b.active[i];
+  }
   return f;
 }
+
 export function interpolateField(a: Field, b: Field, t: number): Field {
   if (t <= 0 || a === b) return a;
   if (t >= 1) return b;
@@ -220,6 +276,7 @@ export function interpolateField(a: Field, b: Field, t: number): Field {
     peak: Math.max(...amplitude),
   };
 }
+
 export function fieldAtRun(run: Run, time: number): Field {
   const index =
       Math.max(0, Math.min(1, time / run.config.drive.duration)) * (run.fields.length - 1),

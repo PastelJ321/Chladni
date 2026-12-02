@@ -118,11 +118,12 @@ export function solvePlate(p: Plate, progress: (v: number) => void = () => {}): 
       '연결부 강성 범위에서 해석 행렬이 불안정합니다. 강성 범위를 줄이거나 메시 수렴을 확인하세요.',
     );
   const physical = solve(L.transpose(), ev.eigenvectorMatrix);
+  const maxModes = Math.min(free.length, p.modeCount ?? 24);
   const order = ev.realEigenvalues
     .map((v, i) => ({ v, i }))
     .filter((o) => o.v > (attachment ? 1e-9 : 1e-3))
     .sort((a, b) => a.v - b.v)
-    .slice(0, 24);
+    .slice(0, maxModes);
   const vectors: number[][] = [],
     frequencies: number[] = [],
     baseParticipation: number[] = [],

@@ -1,17 +1,21 @@
 import { plateKey } from '../experiment/config';
 import type { Config, ModalResult } from '../experiment/types';
-import type { JobKind, SolverKernel } from './kernel';
+import type { JobKind, SolverKernel, StudyJobPayload } from './kernel';
+
 type Result = ReturnType<SolverKernel['execute']>;
+
 export class SolverClient {
   worker: Worker | null = null;
   sequence = 0;
   active: { reject: (e: Error) => void } | null = null;
   modes = new Map<string, ModalResult>();
   stats = { modalSolves: 0, modalReuses: 0 };
+
   seed(m: ModalResult) {
     this.modes.set(plateKey(m.plate), m);
     if (this.modes.size > 3) this.modes.delete(this.modes.keys().next().value!);
   }
+
   cancel() {
     this.sequence++;
     if (this.active) {
@@ -21,15 +25,18 @@ export class SolverClient {
       this.active = null;
     }
   }
+
   dispose() {
     this.cancel();
     this.worker?.terminate();
     this.worker = null;
   }
+
   request(
     kind: JobKind,
     config: Config,
     progress: (stage: string, value: number) => void,
+    study?: StudyJobPayload,
   ): Promise<Result> {
     this.cancel();
     const id = ++this.sequence,
@@ -61,7 +68,7 @@ export class SolverClient {
         this.seed(d.modal);
         resolve(d);
       };
-      this.worker!.postMessage({ id, kind, config, modal });
+      this.worker!.postMessage({ id, kind, config, modal, study });
     });
   }
 }

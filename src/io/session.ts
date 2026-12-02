@@ -83,7 +83,7 @@ export function sessionData(
   extras?: SessionExtras,
 ) {
   return {
-    schema: 'chladni/5',
+    schema: 'chladni/6',
     config,
     records,
     ...(active ? { active } : {}),
@@ -91,10 +91,19 @@ export function sessionData(
     provenance: {
       plate: 'BFS Kirchhoff-Love FEM',
       particles:
-        config.grains.model === 'contact'
-          ? 'independent sphere contact approximation'
-          : 'cycle-averaged approximation',
+        config.grains.model === 'multiphysics'
+          ? 'FEM-DEM-Fluid reduced-order multiphysics model (experimental approximation)'
+          : config.grains.model === 'contact'
+            ? 'independent sphere contact approximation'
+            : 'cycle-averaged approximation',
+      engineVersion:
+        config.grains.model === 'multiphysics'
+          ? 'fem-dem-fluid/1.0'
+          : config.grains.model === 'contact'
+            ? 'impact-contact/1.0'
+            : 'drift/1.0',
       calibrated: false,
+      evidenceMode: config.grains.evidenceMode ?? 'strict',
       connectorParameterStatus: config.plate.connection?.status ?? 'ideal-reference',
       calibrationScope:
         'A fitted connector parameter does not validate the apparatus or particle separation model',
@@ -135,7 +144,7 @@ function validateSession(value: unknown): {
   extras?: SessionExtras;
 } {
   const data = value as ReturnType<typeof sessionData>;
-  if (!['chladni/2', 'chladni/3', 'chladni/4', 'chladni/5'].includes(data.schema))
+  if (!['chladni/2', 'chladni/3', 'chladni/4', 'chladni/5', 'chladni/6'].includes(data.schema))
     throw Error('지원하지 않는 세션 형식입니다.');
   validateConfig(data.config);
   if (data.extras) checkExtras(data.extras);
@@ -200,7 +209,13 @@ function validateSession(value: unknown): {
             !finite(f.distance, r.config.grains.count) ||
             (index > 0 && f.time <= r.run!.frames[index - 1].time) ||
             (f.heights !== undefined &&
-              (!finite(f.heights, r.config.grains.count) || f.heights.some((v) => v < 0))),
+              (!finite(f.heights, r.config.grains.count) || f.heights.some((v) => v < 0))) ||
+            (f.active !== undefined &&
+              !(
+                (Array.isArray(f.active) || f.active instanceof Uint8Array) &&
+                f.active.length === r.config.grains.count &&
+                f.active.every((v) => v === 0 || v === 1)
+              )),
         ) ||
         r.run.fields.some(
           (f: {
