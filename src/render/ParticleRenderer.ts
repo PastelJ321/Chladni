@@ -11,6 +11,7 @@ const common = `
 uniform vec4 uCut;uniform float uClipping;bool particleOutside(vec3 c){return uClipping>.5&&dot(vec4((modelMatrix*vec4(c,1.)).xyz,1.),uCut)<0.;}
 uniform vec2 uPlate;uniform float uAlpha;uniform float uFocal;uniform float uPixelRatio;uniform float uMagnification;uniform float uMinimum;uniform float uObserve;uniform float uDetail;uniform float uKind;
 vec2 particleUV(){return mix(iA.xy,iB.xy,uAlpha);}
+bool particleLost(){return mix(iA.z,iB.z,uAlpha)<-0.5;}
 float particleHop(){return max(0.,mix(iA.z,iB.z,uAlpha))*12.;}
 vec3 particleCenter(){vec2 uv=particleUV();return vec3((uv.x-.5)*uPlate.x,plateLift(uv)+particleHop(),(uv.y-.5)*uPlate.y);}
 float particleDiameter(vec3 center){float z=max(.005,-(modelViewMatrix*vec4(center,1.0)).z);return max(iDiameter*12.0*uMagnification,uMinimum*z/uFocal)*uObserve+iDiameter*12.0*(1.0-uObserve);}
@@ -18,14 +19,22 @@ vec3 seedHash(float s){return fract(sin(vec3(s*127.1+1.3,s*311.7+7.1,s*74.7+3.9)
 vec3 grainScale(float s,float kind){
   vec3 h=seedHash(s);
   if(kind>0.5&&kind<1.5) return vec3(0.84+0.30*h.x, 0.70+0.26*h.y, 0.84+0.30*h.z);
-  if(kind>1.5&&kind<2.5) return vec3(0.90+0.30*h.x, 0.85+0.25*h.y, 0.78+0.24*h.z);
+  if(kind>1.5&&kind<2.5){
+    // Granulated sugar: varied irregular monoclinic crystals (stubby to elongated prisms)
+    return vec3(0.76+0.48*h.x, 0.68+0.38*h.y, 0.66+0.42*h.z);
+  }
   if(kind>2.5&&kind<3.5) return vec3(0.95+0.10*h.x);
-  if(kind>4.5) return vec3(0.88+0.50*h.x, 0.34+0.22*h.y, 0.80+0.48*h.z);
+  if(kind>4.5){
+    // Green tea powder: mix of elongated fibers (~30%), thin irregular flakes (~45%), and rough micro-agglomerates (~25%)
+    if(h.z<0.30) return vec3(1.25+0.55*h.x, 0.22+0.16*h.y, 0.44+0.26*h.z);
+    if(h.z<0.75) return vec3(0.88+0.46*h.x, 0.26+0.18*h.y, 0.76+0.46*h.z);
+    return vec3(1.05+0.42*h.x, 0.62+0.30*h.y, 0.96+0.38*h.z);
+  }
   return vec3(0.82+0.36*h.x, 0.58+0.28*h.y, 0.78+0.36*h.z);
 }
 mat3 turn(float a){
   vec3 h=seedHash(iSeed);
-  float tilt=uKind>2.5&&uKind<3.5?0.1:(uKind>0.5&&uKind<1.5?0.48:0.26);
+  float tilt=uKind>2.5&&uKind<3.5?0.1:(uKind>0.5&&uKind<2.5?0.52:0.28);
   float c=cos(a),s=sin(a),x=tilt*(h.x*2.-1.),z=tilt*(h.y*2.-1.),cx=cos(x),sx=sin(x),cz=cos(z),sz=sin(z);
   return mat3(c,0.,s,0.,1.,0.,-s,0.,c)*mat3(1.,0.,0.,0.,cx,sx,0.,-sx,cx)*mat3(cz,sz,0.,-sz,cz,0.,0.,0.,1.);
 }
@@ -75,13 +84,13 @@ function grainColorForSpecies(
     return [base.r * shade, base.g * shade, base.b * shade];
   }
   if (kind === 0) {
-    // Natural silica quartz sand: ochre-buff, pale quartz, warm amber, occasional smoky mineral grain
+    // Natural silica quartz sand
     const palette = [
-      [1.06, 0.99, 0.88], // warm buff quartz
-      [1.16, 1.12, 1.04], // translucent pale quartz
-      [0.95, 0.82, 0.65], // warm amber iron-stained quartz
-      [0.82, 0.8, 0.76], // smoky feldspar grain
-      [0.72, 0.6, 0.46], // darker mineral fleck
+      [1.06, 0.99, 0.88],
+      [1.16, 1.12, 1.04],
+      [0.95, 0.82, 0.65],
+      [0.82, 0.8, 0.76],
+      [0.72, 0.6, 0.46],
     ];
     const pick = h0 < 0.36 ? 0 : h0 < 0.66 ? 1 : h0 < 0.86 ? 2 : h0 < 0.96 ? 3 : 4;
     const mult = palette[pick];
@@ -93,7 +102,7 @@ function grainColorForSpecies(
     ];
   }
   if (kind === 1) {
-    // Halite NaCl crystals: translucent crystalline off-white with subtle facet brilliance variation
+    // Halite NaCl crystals
     const v = 0.62 + h0 * 0.3;
     const cool = (h1 - 0.5) * 0.06;
     return [
@@ -103,22 +112,31 @@ function grainColorForSpecies(
     ];
   }
   if (kind === 2) {
-    // Sucrose crystals: warm vitreous translucent ivory
-    const v = 0.89 + h0 * 0.15;
+    // Granulated sugar (sucrose): pure crisp white to translucent frosty ivory variation
+    const v = 0.86 + h0 * 0.17;
+    const cool = (h1 - 0.5) * 0.035;
     return [
-      Math.min(1, base.r * v * 1.02),
-      Math.min(1, base.g * v),
-      Math.min(1, base.b * v * (0.94 + h2 * 0.08)),
+      Math.min(1, base.r * v * (1.01 - cool)),
+      Math.min(1, base.g * v * (1.01 - cool * 0.4)),
+      Math.min(1, base.b * v * (0.99 + cool * 0.9 + h2 * 0.03)),
     ];
   }
   if (kind === 5) {
-    // Matcha green tea powder: organic chlorophyll olive-jade variance
-    const v = 0.8 + h0 * 0.34;
-    const warm = 0.92 + h1 * 0.16;
+    // Green tea powder: authentic organic matte chlorophyll-olive/matcha/dry-leaf palette (no neon!)
+    const palette = [
+      [0.86, 0.94, 0.76], // deep matte tea leaf
+      [1.04, 1.06, 0.9], // natural powdered matcha jade
+      [1.12, 1.05, 0.82], // dry yellow-olive flake
+      [0.74, 0.8, 0.64], // darker fibrous stem fleck
+      [0.96, 1.0, 0.85], // micro-agglomerate powder
+    ];
+    const pick = h2 < 0.25 ? 0 : h2 < 0.58 ? 1 : h2 < 0.8 ? 2 : h2 < 0.92 ? 3 : 4;
+    const mult = palette[pick];
+    const v = 0.84 + h0 * 0.26;
     return [
-      Math.min(1, base.r * v * warm),
-      Math.min(1, base.g * v * (0.96 + h2 * 0.1)),
-      Math.min(1, base.b * v * 0.9),
+      Math.min(1, base.r * mult[0] * v),
+      Math.min(1, base.g * mult[1] * v),
+      Math.min(1, base.b * mult[2] * v),
     ];
   }
   const v = 0.88 + h0 * 0.2;
@@ -211,10 +229,18 @@ export class ParticleRenderer {
       a.setUsage(T.DynamicDrawUsage);
       b.setUsage(T.DynamicDrawUsage);
 
-      const appearance = visual.overrides?.[slot ? 'salt' : 'sand'];
+      const appearance =
+        visual.overrides?.[slot ? 'b' : 'a'] ?? visual.overrides?.[slot ? 'salt' : 'sand'];
       const isSpecies = visual.shadingMode === 'species';
+      const fallbackSpeciesColor = slot ? preset.speciesColor : preset.speciesColor;
       const tint = new T.Color(
-        isSpecies ? (slot ? '#7fd1e0' : '#d9a45b') : (appearance?.color ?? preset.color),
+        isSpecies
+          ? slot === 0
+            ? preset.speciesColor || '#e2a84b'
+            : preset.id === materialId(c.grains, 0)
+              ? '#6bc5d2'
+              : fallbackSpeciesColor || '#52b788'
+          : (appearance?.color ?? preset.color),
       );
 
       let sum = 0;
@@ -267,6 +293,7 @@ export class ParticleRenderer {
           `
 varying vec3 vColor;varying float vSeed;varying float vPixels;varying float vResolve;
 void main(){
+  if(particleLost()){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;return;}
   vec3 c=particleCenter();
   float d=particleDiameter(c);
   c.y+=d*iHeight;
@@ -293,23 +320,22 @@ void main(){
   float h2=fract(sin(vSeed*311.7)*43758.5453);
   float edge;
   if(uKind>2.5&&uKind<3.5){
-    // Optical glass bead
     edge=length(q);
   } else if(uKind>0.5&&uKind<1.5){
-    // Cleaved cubic/orthorhombic halite crystal
     vec2 boxScale=vec2(0.88+0.24*h1,0.86+0.24*h2);
     vec2 bq=abs(rq)/boxScale;
     edge=max(bq.x,bq.y)*0.88+length(bq)*0.14;
   } else if(uKind>1.5&&uKind<2.5){
-    // Oblique monoclinic sucrose crystal
-    vec2 sq=vec2(rq.x+rq.y*0.24,rq.y)/vec2(1.08,0.72);
-    edge=max(abs(sq.x),abs(sq.y))*0.9+length(sq)*0.12;
+    // Faceted translucent monoclinic sugar crystal
+    vec2 sq=vec2(rq.x+rq.y*0.26,rq.y)/vec2(0.95+0.24*h1,0.72+0.22*h2);
+    edge=max(abs(sq.x),abs(sq.y))*0.86+length(sq)*0.16;
   } else if(uKind>4.5){
-    // Irregular matte matcha powder cluster
+    // Fibrous / flaky irregular green tea powder & micro-agglomerates
     float ang=atan(rq.y,rq.x);
-    edge=length(rq)*(0.86+0.18*cos(ang*3.0+vSeed*11.0)+0.10*sin(ang*5.0-vSeed*7.0));
+    vec2 fScale=h2<0.3?vec2(1.15,0.52):vec2(0.96,0.84);
+    vec2 fq=rq/fScale;
+    edge=length(fq)*(0.82+0.20*cos(ang*3.0+vSeed*11.0)+0.12*sin(ang*5.0-vSeed*7.0));
   } else {
-    // Sub-angular fractured silica quartz sand grain
     float ang=atan(rq.y,rq.x);
     vec2 sq=rq/vec2(0.90+0.22*h1,0.82+0.22*h2);
     edge=length(sq)*(0.88+0.12*cos(ang*4.0+vSeed*9.0)+0.07*sin(ang*3.0+vSeed*17.0));
@@ -325,16 +351,16 @@ void main(){
   float ndl=max(0.0,dot(normal,keyDir));
   float fill=max(0.0,dot(normal,fillDir));
   float rim=pow(1.0-max(0.0,normal.z),2.2);
-  // Subtle contact ambient occlusion near the bottom rim of each grain
   float contactAO=mix(0.76,1.0,smoothstep(-0.95,0.35,-q.y));
-  vec3 lit=vColor*(0.34+0.64*ndl+0.22*fill)*contactAO;
+  vec3 lit=vColor*(0.36+0.62*ndl+0.22*fill)*contactAO;
 
-  // Material-specific crystalline / vitreous specular glints
+  // Sugar translucent crystal internal scattering & crisp bounded facet glint; zero glow on matte tea
   vec3 halfVec=normalize(keyDir+vec3(0.0,0.0,1.0));
-  float specPow=uKind>2.5&&uKind<3.5?36.0:(uKind>0.5&&uKind<2.5?22.0:12.0);
-  float specAmp=uKind>4.5?0.02:(uKind>2.5&&uKind<3.5?0.42:(uKind>0.5&&uKind<2.5?0.34:0.14));
+  float specPow=uKind>2.5&&uKind<3.5?38.0:(uKind>1.5&&uKind<2.5?28.0:(uKind>0.5&&uKind<1.5?22.0:12.0));
+  float specAmp=uKind>4.5?0.015:(uKind>2.5&&uKind<3.5?0.42:(uKind>1.5&&uKind<2.5?0.40:(uKind>0.5&&uKind<1.5?0.34:0.14)));
   float spec=pow(max(0.0,dot(normal,halfVec)),specPow)*specAmp;
-  vec3 color=lit+vec3(0.95,0.98,1.0)*spec+vColor*rim*0.14;
+  float scatter=uKind>1.5&&uKind<2.5?(0.14*(1.0-ndl)+0.10*rim):0.0;
+  vec3 color=lit+vec3(0.98,0.99,1.0)*spec+vColor*(rim*(uKind>4.5?0.04:0.14)+scatter);
   gl_FragColor=vec4(color,coverage*min(1.0,pow(vPixels*uPixelRatio,1.7)));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -369,10 +395,11 @@ void main(){
         ig.setAttribute(name, copy);
       }
 
-      // Compute accurate seated rest height per grain using the same scale + tilt as the vertex shader
+      // Compute accurate seated rest height per grain matching vertex shader scale + tilt
       const vertices = base.attributes.position,
         heights = new Map<number, number>();
-      const tiltMag = preset.kind === 3 ? 0.1 : preset.kind === 1 ? 0.48 : 0.26;
+      const tiltMag =
+        preset.kind === 3 ? 0.1 : preset.kind === 1 || preset.kind === 2 ? 0.52 : 0.28;
       for (let i = 0; i < n; i++) {
         const sv = seed.getX(i);
         const cached = heights.get(sv);
@@ -381,36 +408,34 @@ void main(){
           continue;
         }
         const [h0, h1, h2] = hash3(sv);
-        const sx =
-          preset.kind === 1
-            ? 0.84 + 0.3 * h0
-            : preset.kind === 2
-              ? 0.9 + 0.3 * h0
-              : preset.kind === 3
-                ? 0.95 + 0.1 * h0
-                : preset.kind === 5
-                  ? 0.88 + 0.5 * h0
-                  : 0.82 + 0.36 * h0;
-        const sy =
-          preset.kind === 1
-            ? 0.7 + 0.26 * h1
-            : preset.kind === 2
-              ? 0.85 + 0.25 * h1
-              : preset.kind === 3
-                ? 0.95 + 0.1 * h0
-                : preset.kind === 5
-                  ? 0.34 + 0.22 * h1
-                  : 0.58 + 0.28 * h1;
-        const sz =
-          preset.kind === 1
-            ? 0.84 + 0.3 * h2
-            : preset.kind === 2
-              ? 0.78 + 0.24 * h2
-              : preset.kind === 3
-                ? 0.95 + 0.1 * h0
-                : preset.kind === 5
-                  ? 0.8 + 0.48 * h2
-                  : 0.78 + 0.36 * h2;
+        let sx = 0.82 + 0.36 * h0,
+          sy = 0.58 + 0.28 * h1,
+          sz = 0.78 + 0.36 * h2;
+        if (preset.kind === 1) {
+          sx = 0.84 + 0.3 * h0;
+          sy = 0.7 + 0.26 * h1;
+          sz = 0.84 + 0.3 * h2;
+        } else if (preset.kind === 2) {
+          sx = 0.76 + 0.48 * h0;
+          sy = 0.68 + 0.38 * h1;
+          sz = 0.66 + 0.42 * h2;
+        } else if (preset.kind === 3) {
+          sx = sy = sz = 0.95 + 0.1 * h0;
+        } else if (preset.kind === 5) {
+          if (h2 < 0.3) {
+            sx = 1.25 + 0.55 * h0;
+            sy = 0.22 + 0.16 * h1;
+            sz = 0.44 + 0.26 * h2;
+          } else if (h2 < 0.75) {
+            sx = 0.88 + 0.46 * h0;
+            sy = 0.26 + 0.18 * h1;
+            sz = 0.76 + 0.46 * h2;
+          } else {
+            sx = 1.05 + 0.42 * h0;
+            sy = 0.62 + 0.3 * h1;
+            sz = 0.96 + 0.38 * h2;
+          }
+        }
         const xRot = tiltMag * (h0 * 2 - 1),
           zRot = tiltMag * (h1 * 2 - 1);
         let minY = Infinity;
@@ -422,19 +447,18 @@ void main(){
           const morph =
             preset.kind === 0 || preset.kind === 4 || preset.kind === 5
               ? 1 +
-                0.11 *
+                0.14 *
                   Math.sin(vertices.getX(j) * 4.7 + sv * 37) *
                   Math.cos(vertices.getZ(j) * 4.3 - sv * 29)
               : 1;
           minY = Math.min(minY, (Math.cos(xRot) * yy - Math.sin(xRot) * vz) * morph);
         }
-        const height = Math.max(0.05, -minY * 0.5);
+        const height = Math.max(0.04, -minY * 0.5);
         heights.set(sv, height);
         restHeight.setX(i, height);
       }
       base.dispose();
 
-      // Physically grounded PBR material per mineral species
       const isSalt = preset.kind === 1,
         isSugar = preset.kind === 2,
         isGlass = preset.kind === 3,
@@ -442,30 +466,32 @@ void main(){
       const defaultRoughness = isSalt
         ? 0.27
         : isSugar
-          ? 0.19
+          ? 0.24
           : isGlass
             ? 0.08
             : isTea
-              ? 0.95
+              ? 0.96
               : 0.39;
       const mm = new T.MeshPhysicalMaterial({
         color: '#ffffff',
-        transparent: isGlass,
+        transparent: isGlass || isSugar,
         depthWrite: !isGlass,
         roughness: appearance?.roughness ?? defaultRoughness,
         metalness: 0,
-        clearcoat: isGlass ? 1.0 : isSugar ? 0.45 : isSalt ? 0.28 : isTea ? 0.0 : 0.08,
-        clearcoatRoughness: isGlass ? 0.06 : isSugar ? 0.1 : isSalt ? 0.12 : 0.42,
+        clearcoat: isGlass ? 1.0 : isSugar ? 0.54 : isSalt ? 0.28 : isTea ? 0.0 : 0.08,
+        clearcoatRoughness: isGlass ? 0.06 : isSugar ? 0.14 : isSalt ? 0.12 : 0.42,
         ior: isGlass ? 1.52 : isSalt ? 1.54 : isSugar ? 1.56 : 1.46,
-        sheen: isTea ? 0.18 : 0,
-        sheenRoughness: isTea ? 0.9 : 0.35,
-        sheenColor: new T.Color(isSalt ? '#d8edf6' : isSugar ? '#f2e6cf' : '#d2c9b4'),
+        sheen: isTea ? 0.22 : isSugar ? 0.14 : 0,
+        sheenRoughness: isTea ? 0.94 : 0.25,
+        sheenColor: new T.Color(
+          isSalt ? '#d8edf6' : isSugar ? '#ffffff' : isTea ? '#6d7f4e' : '#d2c9b4',
+        ),
         normalMap: this.microNormal,
         normalScale: new T.Vector2(
-          isTea ? 0.34 : isSalt ? 0.08 : isGlass ? 0.02 : 0.24,
-          isTea ? 0.34 : isSalt ? 0.08 : isGlass ? 0.02 : 0.24,
+          isTea ? 0.42 : isSugar ? 0.16 : isSalt ? 0.08 : isGlass ? 0.02 : 0.24,
+          isTea ? 0.42 : isSugar ? 0.16 : isSalt ? 0.08 : isGlass ? 0.02 : 0.24,
         ),
-        envMapIntensity: isGlass ? 1.3 : isSalt || isSugar ? 0.95 : isTea ? 0.45 : 0.8,
+        envMapIntensity: isGlass ? 1.3 : isSugar ? 1.05 : isSalt ? 0.95 : isTea ? 0.38 : 0.8,
       });
 
       mm.onBeforeCompile = (shader) => {
@@ -474,7 +500,7 @@ void main(){
           FIELD_GLSL +
           attributes +
           common +
-          '\nvarying vec3 vGrainColor;varying float vDetail;varying float vGrainSeed;varying vec3 vGrainPosition;\n' +
+          '\nvarying vec3 vGrainColor;varying float vDetail;varying float vGrainSeed;varying vec3 vGrainPosition;varying float vLost;\n' +
           shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <beginnormal_vertex>',
@@ -484,7 +510,8 @@ objectNormal=turn(iSeed*6.283185)*normalize(objectNormal/gScaleN);`,
         );
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
-          `vec3 center=particleCenter();
+          `vLost=particleLost()?1.:0.;
+vec3 center=particleCenter();
 float d=particleDiameter(center);
 float px=d*uFocal/max(.005,-(modelViewMatrix*vec4(center,1.)).z);
 vDetail=uDetail*smoothstep(2.8,5.6,px);
@@ -493,51 +520,57 @@ vGrainColor=iColor;
 vGrainPosition=position;
 vec3 gScale=grainScale(iSeed,uKind);
 vec3 localPos=position*gScale;
-// Subtle per-instance organic micro-variation on quartz sand and tea powder so no two grains match
 if(uKind<0.5||uKind>4.5){
-  float morph=1.0+0.11*sin(position.x*4.7+iSeed*37.0)*cos(position.z*4.3-iSeed*29.0);
+  float morph=1.0+0.14*sin(position.x*4.7+iSeed*37.0)*cos(position.z*4.3-iSeed*29.0);
   localPos*=morph;
 }
 vec3 transformed=turn(iSeed*6.283185)*localPos*(d*.5)+center+vec3(0.,d*iHeight,0.);`,
         );
         shader.vertexShader = shader.vertexShader.replace(
           '#include <project_vertex>',
-          '#include <project_vertex>\nif(particleOutside(center))gl_Position=vec4(2.,2.,2.,1.);',
+          '#include <project_vertex>\nif(vLost>0.5||particleOutside(center))gl_Position=vec4(2.,2.,2.,1.);',
         );
         shader.fragmentShader =
-          'varying vec3 vGrainColor;varying float vDetail;varying float vGrainSeed;varying vec3 vGrainPosition;\n' +
+          'varying vec3 vGrainColor;varying float vDetail;varying float vGrainSeed;varying vec3 vGrainPosition;varying float vLost;\n' +
           shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <clipping_planes_fragment>',
-          '#include <clipping_planes_fragment>\nif(vGrainSeed>=vDetail)discard;',
+          '#include <clipping_planes_fragment>\nif(vLost>0.5||vGrainSeed>=vDetail)discard;',
         );
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-// Fine inclusions and cleavage bands, bounded within each material's original tint.
 float inclusion=sin(dot(vGrainPosition,vec3(31.7,49.3,23.1))+vGrainSeed*113.);
 diffuseColor.rgb*=vGrainColor*(0.94+0.06*inclusion);`,
         );
-        if (isGlass)
+        if (isSugar) {
+          // Subtle crystalline internal scattering + natural translucent edge transmission for sucrose crystals
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <opaque_fragment>',
-            `// Bounded single-pass optical approximation: clear center, reflective crystal rim.
-// No scene transmission render target or extra opaque-scene pass.
-float opticalRim=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+            `float crystalRim=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.1);
+float subScatter=0.09*(0.5+0.5*crystalRim);
+outgoingLight+=vGrainColor*subScatter;
+diffuseColor.a=clamp(mix(0.84,0.97,crystalRim),0.,1.);
+#include <opaque_fragment>`,
+          );
+        }
+        if (isGlass) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            `float opticalRim=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
 float opticalGlint=clamp(max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))-.4,0.,1.);
 diffuseColor.a=clamp(mix(0.32,0.84,opticalRim)+0.6*opticalGlint,0.,1.);
 #include <opaque_fragment>`,
           );
+        }
       };
-      mm.customProgramCacheKey = () => `grain-v7-${preset.kind}`;
+      mm.customProgramCacheKey = () => `grain-v8-${preset.kind}`;
 
       const mesh = new T.Mesh(ig, mm);
-      // Glass must blend over its ground shadow, rather than receive the shadow as an overlay.
       mesh.renderOrder = isGlass ? 2 : 0;
       mesh.frustumCulled = false;
       this.root.add(mesh);
 
-      // Analytic height-attenuated directional contact shadow for macro PBR grains
       const sg = new T.InstancedBufferGeometry(),
         unitPlane = new T.PlaneGeometry(2, 2);
       T.BufferGeometry.prototype.copy.call(sg, unitPlane);
@@ -555,21 +588,20 @@ diffuseColor.a=clamp(mix(0.32,0.84,opticalRim)+0.6*opticalGlint,0.,1.);
           common +
           `varying vec2 vUv;varying float vHopFade;
 void main(){
+  if(particleLost()){gl_Position=vec4(2.,2.,2.,1.);return;}
   vec3 c=particleCenter();
   float d=particleDiameter(c);
   float hop=particleHop();
   vHopFade=exp(-hop*32.0);
   vUv=uv*2.-1.;
-  // Subtle offset opposite the key light (-3.8, 7.8, 4.2) so every grain casts a directional grounding shadow
   vec3 basePos=vec3(c.x+d*0.14,plateLift(particleUV())+0.0004,c.z-d*0.12);
-  // Preserve the plane's front-face winding when mapping XY onto the XZ plate.
   vec3 spread=vec3(position.x*d*0.66,0.0,-position.y*d*0.66);
   gl_Position=particleOutside(c)?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(basePos+spread,1.);
 }`,
         fragmentShader: `uniform float uKind;varying vec2 vUv;varying float vHopFade;
 void main(){
   float r2=dot(vUv,vUv);
-  float shadowStrength=uKind>2.5&&uKind<3.5?0.14:0.62;
+  float shadowStrength=uKind>2.5&&uKind<3.5?0.14:(uKind>1.5&&uKind<2.5?0.42:0.62);
   float a=shadowStrength*vHopFade*exp(-r2*3.0);
   if(a<0.012)discard;
   gl_FragColor=vec4(0.012,0.022,0.032,a);
@@ -648,18 +680,20 @@ void main(){
             jitter = duplicate > 0 ? batch.size.getX(j) * 0.6 : 0,
             dx = (Math.sin(displayId * 2.39) * jitter) / c.plate.width,
             dy = (Math.cos(displayId * 1.71) * jitter) / c.plate.height;
+          const activeA = pair?.a.active ? pair.a.active[id] : 1;
+          const activeB = pair?.b.active ? pair.b.active[id] : 1;
           if (!sequential)
             batch.a.setXYZ(
               j,
               Math.max(0, Math.min(1, aa[id * 2] + dx)),
               Math.max(0, Math.min(1, aa[id * 2 + 1] + dy)),
-              pair?.a.heights?.[id] ?? 0,
+              activeA === 0 ? -1.0 : (pair?.a.heights?.[id] ?? 0),
             );
           batch.b.setXYZ(
             j,
             Math.max(0, Math.min(1, bb[id * 2] + dx)),
             Math.max(0, Math.min(1, bb[id * 2 + 1] + dy)),
-            pair?.b.heights?.[id] ?? 0,
+            activeB === 0 ? -1.0 : (pair?.b.heights?.[id] ?? 0),
           );
         }
         if (!sequential) batch.a.needsUpdate = true;
@@ -705,13 +739,15 @@ void main(){
     (b.resolve.array as Uint8Array).fill(0);
     let count = 0;
     for (let i = 0; i < b.indices.length && count < b.maxDetail; i++) {
+      const hopVal = b.a.getZ(i) + (b.b.getZ(i) - b.a.getZ(i)) * alpha;
+      if (hopVal < -0.5) continue;
       const x =
           (b.a.getX(i) + (b.b.getX(i) - b.a.getX(i)) * alpha - 0.5) * plate.x +
           this.root.position.x,
         z =
           (b.a.getY(i) + (b.b.getY(i) - b.a.getY(i)) * alpha - 0.5) * plate.y +
           this.root.position.z,
-        y = this.root.position.y + (b.a.getZ(i) + (b.b.getZ(i) - b.a.getZ(i)) * alpha) * 12;
+        y = this.root.position.y + Math.max(0, hopVal) * 12;
       const vx = m[0] * x + m[4] * y + m[8] * z + m[12],
         vy = m[1] * x + m[5] * y + m[9] * z + m[13],
         vz = m[2] * x + m[6] * y + m[10] * z + m[14];
@@ -775,15 +811,13 @@ void main(){
   }
 }
 
-function cleavedCrystal(half: [number, number, number], shear = 0): T.BufferGeometry {
-  // Truncated cubic cleavage: broad planar faces with unequal chipped edges.
-  // 24 hull points replace the heavier rounded box; normals stay crisp at cleavage planes.
+function cleavedCrystal(half: [number, number, number], shear = 0, asym = 0): T.BufferGeometry {
   const vertices: T.Vector3[] = [],
     [w, h, d] = half;
   for (const x of [-1, 1])
     for (const y of [-1, 1])
       for (const z of [-1, 1]) {
-        const cut = x * y * z > 0 ? 0.19 : 0.1;
+        const cut = x * y * z > 0 ? 0.19 + asym : 0.09;
         vertices.push(
           new T.Vector3(x * (w - cut), y * h, z * d),
           new T.Vector3(x * w, y * (h - cut), z * d),
@@ -797,11 +831,11 @@ function cleavedCrystal(half: [number, number, number], shear = 0): T.BufferGeom
 function grainGeometry(kind: number): T.BufferGeometry {
   if (kind === 1) return cleavedCrystal([0.59, 0.53, 0.57]);
   if (kind === 2) {
-    // Short oblique sucrose prism, with broken termination faces rather than flat slivers.
-    return cleavedCrystal([0.59, 0.52, 0.46], 0.24);
+    // Irregular faceted monoclinic sucrose crystal with asymmetric cleaved corners
+    return cleavedCrystal([0.57, 0.5, 0.45], 0.28, 0.06);
   }
   if (kind === 5) {
-    // Matcha green tea powder: irregular flattened multi-lobed organic powder flake/agglomerate
+    // Irregular organic green tea powder flake / fibrous agglomerate hull
     const g = new T.IcosahedronGeometry(1, 1),
       p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -809,33 +843,29 @@ function grainGeometry(kind: number): T.BufferGeometry {
         y = p.getY(i),
         z = p.getZ(i);
       const lobe =
-        0.74 +
-        0.22 * Math.sin(x * 5.2 + z * 3.8) +
-        0.16 * Math.cos(z * 6.4 - x * 2.9) +
-        0.12 * Math.sin((x + y + z) * 8.1);
-      p.setXYZ(i, x * lobe * 1.15, y * lobe * 0.42, z * lobe * 0.92);
+        0.68 +
+        0.26 * Math.sin(x * 5.6 + z * 4.1) +
+        0.2 * Math.cos(z * 6.9 - x * 3.3) +
+        0.15 * Math.sin((x + y + z) * 8.7);
+      p.setXYZ(i, x * lobe * 1.18, y * lobe * 0.4, z * lobe * 0.94);
     }
     g.computeVertexNormals();
     return g;
   }
   if (kind === 3) {
-    // Optical soda-lime glass microsphere
     return new T.SphereGeometry(1, 14, 10);
   }
-  // Silica quartz sand (kind === 0) & custom (kind === 4): sub-angular faceted mineral grain
   const g = new T.IcosahedronGeometry(1, 1),
     p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       y = p.getY(i),
       z = p.getZ(i);
-    // Natural conchoidal fracture ridges + eroded sub-angular planes
     const facet =
       0.86 +
       0.14 * Math.sin(x * 4.9 + y * 3.7 - z * 2.8) +
       0.09 * Math.cos(x * 8.3 - z * 7.1) +
       0.06 * Math.sin(y * 11.2 + x * 5.4);
-    // Slightly flatter resting base so quartz grains settle naturally on the aluminum plate
     const baseFlat = y < -0.25 ? 0.86 : 1.0;
     p.setXYZ(i, x * facet, y * facet * baseFlat, z * facet);
   }

@@ -3,6 +3,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { createMaterials } from './materials';
 import { PART_SPECS, type InstrumentPartId } from './parts';
+import type { ConnectorStyle } from '../experiment/device';
 
 export const PLATE_Y = 2.24,
   HALF_PLATE = 1.8;
@@ -10,9 +11,12 @@ export const PLATE_Y = 2.24,
 export function createInstrument(
   materials: ReturnType<typeof createMaterials>,
   construction: 'adhesive' | 'bolted' = 'bolted',
+  connectorStyle?: ConnectorStyle,
 ) {
+  const style: ConnectorStyle =
+    connectorStyle ?? (construction === 'bolted' ? 'bolted' : 'wood-glue');
   const root = new T.Group();
-  root.name = `chladni-${construction}-schematic`;
+  root.name = `chladni-${construction}-${style}-schematic`;
   const parts = Object.fromEntries(
     PART_SPECS.map((p) => {
       const g = new T.Group();
@@ -295,8 +299,8 @@ export function createInstrument(
   surroundPts.push(new T.Vector2(0.585, 1.196), new T.Vector2(0.585, 1.204));
   mesh(new T.LatheGeometry(surroundPts, 96), materials.rubber, 'surround');
 
-  // ── 6. VIBRATION COUPLER (ADHESIVE AS-BUILT vs BOLTED CONCEPT) ────────────────
-  if (construction === 'bolted') {
+  // ── 6. VIBRATION COUPLER (WOOD+GLUE / BOX+TAPE / THIN-WOOD / BOLTED CONCEPT) ──
+  if (construction === 'bolted' || style === 'bolted') {
     // Conceptual machined aluminum dust-cap hub + tapered adapter + stainless drive shaft
     annulus(0.05, 0.228, 0.09, materials.machinedTrim, 'coupler', 1.15);
     cylinder(0.095, 0.175, 0.16, materials.aluminum, 'coupler', 1.275);
@@ -304,17 +308,44 @@ export function createInstrument(
     cylinder(0.036, 0.036, 0.84, materials.steel, 'coupler', 1.77);
     annulus(0.035, 0.132, 0.048, materials.steel, 'coupler', 2.195);
     for (let i = 0; i < 6; i++) ring(0.0385, 0.0022, materials.steel, 'coupler', 2.095 + i * 0.012);
-  } else {
-    // As-built unperforated plate temporary coupling: layered foamboard / wood-lock block + masking tape
-    // Dust-cap seat pad inside cone throat
+  } else if (style === 'wood-glue') {
+    // Actual v2 research apparatus: wooden block center coupler bonded with hot-glue gun fillets
+    // Dust-cap mounting collar inside cone throat
     cylinder(0.215, 0.225, 0.042, materials.black, 'coupler', 1.265);
-    // Closed-cell foam core block + paper laminate side facings
+    // Lower hot-glue gun adhesive bead joining wooden block to speaker dust-cap
+    ring(0.185, 0.032, materials.hotGlue, 'coupler', 1.298, 48);
+    // Natural wood block column (slightly chamfered milled timber block)
+    box(0.31, 0.89, 0.31, materials.wood, 'coupler', 0, 1.742, 0, 0.014);
+    // Upper hot-glue gun fillets around all four sides under the unperforated aluminum plate
+    for (const z of [-0.165, 0.165])
+      box(0.36, 0.044, 0.055, materials.hotGlue, 'coupler', 0, PLATE_Y - 0.032, z, 0.018);
+    for (const x of [-0.165, 0.165])
+      box(0.055, 0.044, 0.36, materials.hotGlue, 'coupler', x, PLATE_Y - 0.032, 0, 0.018);
+    // Thin bonding pad film between wood top face and aluminum underside
+    box(0.34, 0.018, 0.34, materials.hotGlue, 'coupler', 0, PLATE_Y - 0.021, 0, 0.006);
+    // Reinforcement masking-tape collar near lower speaker neck
+    for (const z of [-0.16, 0.16])
+      box(0.35, 0.018, 0.06, materials.tape, 'coupler', 0, 1.33, z, 0.003);
+  } else if (style === 'thin-wood') {
+    // Improved reinforced proposal: thin-wood cross-ribbed column + wide load-spreading timber pad
+    cylinder(0.215, 0.225, 0.042, materials.black, 'coupler', 1.265);
+    box(0.46, 0.028, 0.46, materials.thinWood, 'coupler', 0, 1.305, 0, 0.006);
+    // Cross-braced thin-wood webs (higher rotational stiffness krx/kry with lower mass)
+    box(0.055, 0.88, 0.42, materials.thinWood, 'coupler', 0, 1.75, 0, 0.005);
+    box(0.42, 0.88, 0.055, materials.thinWood, 'coupler', 0, 1.75, 0, 0.005);
+    // Wide upper thin-wood bonding flange + uniform adhesive bead
+    box(0.58, 0.03, 0.58, materials.thinWood, 'coupler', 0, PLATE_Y - 0.031, 0, 0.006);
+    for (const z of [-0.285, 0.285])
+      box(0.59, 0.022, 0.032, materials.hotGlue, 'coupler', 0, PLATE_Y - 0.02, z, 0.008);
+    for (const x of [-0.285, 0.285])
+      box(0.032, 0.022, 0.59, materials.hotGlue, 'coupler', x, PLATE_Y - 0.02, 0, 0.008);
+  } else {
+    // v1 Box-based adhesive coupling (foamboard/cardboard + masking tape strips, delamination record)
+    cylinder(0.215, 0.225, 0.042, materials.black, 'coupler', 1.265);
     box(0.295, 0.91, 0.295, materials.foam, 'coupler', 0, 1.74, 0, 0.012);
     for (const x of [-0.151, 0.151])
       box(0.01, 0.905, 0.29, materials.foamPaper, 'coupler', x, 1.74, 0, 0.003);
-    // Upper wide load-spreading backing pad bonded beneath unperforated plate
     box(0.54, 0.034, 0.54, materials.foamPaper, 'coupler', 0, PLATE_Y - 0.034, 0, 0.006);
-    // Layered adhesive tape strips securing upper pad & lower cone collar
     for (const z of [-0.19, 0.19])
       box(0.58, 0.012, 0.11, materials.tape, 'coupler', 0, PLATE_Y - 0.019, z, 0.003);
     for (const x of [-0.19, 0.19])

@@ -15,6 +15,13 @@ import { isolines } from './layers';
 import { sampleGrid } from '../solver/response';
 import { pendingParticles } from '../particles/presets';
 import type { LoadedDeviceAsset } from '../scene/deviceAsset';
+import type { ConnectorStyle } from '../experiment/device';
+import {
+  buildReducedFluidField,
+  sampleEulerianMeanVelocity,
+  sampleLagrangianMeanVelocity,
+  sampleOscillatingAirVelocity,
+} from '../simulation/fluid';
 
 function hierarchyDepth(node: T.Object3D) {
   let n = 0;
@@ -74,6 +81,8 @@ export interface RenderData {
   asset?: LoadedDeviceAsset | null;
   assetVisible?: boolean;
   exposure?: number;
+  nodeThreshold?: number;
+  antinodeThreshold?: number;
 }
 
 export class LabRenderer {
@@ -450,11 +459,16 @@ export class LabRenderer {
     this.overlay.add(line);
   }
 
-  selectInstrument(construction: 'adhesive' | 'bolted') {
-    let next = this.instruments.get(construction);
+  selectInstrument(construction: 'adhesive' | 'bolted', connectorStyle?: ConnectorStyle) {
+    const style: ConnectorStyle =
+      connectorStyle ?? (construction === 'bolted' ? 'bolted' : 'wood-glue');
+    const key = `${construction}:${style}`;
+    let next =
+      this.instruments.get(key) ??
+      (construction === 'bolted' ? this.instruments.get('bolted') : undefined);
     if (!next) {
-      next = createInstrument(this.materials, construction);
-      this.instruments.set(construction, next);
+      next = createInstrument(this.materials, construction, style);
+      this.instruments.set(key, next);
       this.scene.add(next.root);
       this.fieldGPU.attach(next.plate.material as T.Material);
       const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
@@ -591,7 +605,8 @@ export class LabRenderer {
     particleRatio = this.renderer.getPixelRatio(),
   ) {
     const construction = d.config.device?.construction ?? 'bolted';
-    this.selectInstrument(construction);
+    const connectorStyle = d.config.device?.connectorStyle;
+    this.selectInstrument(construction, connectorStyle);
     this.setAsset(d.asset ?? null);
     const assetVisible = !!this.asset && !!d.assetVisible;
     this.instrument.root.visible = !assetVisible;
@@ -659,6 +674,14 @@ export class LabRenderer {
           p.height *
           12;
       }
+      if (['cone', 'coil'].includes(id) && c.drive.kind === 'base') {
+        // Synchronize speaker voice coil and cone axial motion with base excitation phase
+        const driveLift = Math.max(
+          -0.06,
+          Math.min(0.06, c.drive.displacement * Math.cos(phase) * v.gain * 12),
+        );
+        part.position.y += driveLift;
+      }
       part.traverse((o) => {
         if (!(o instanceof T.Mesh)) return;
         const m = o.material as T.MeshStandardMaterial;
@@ -699,15 +722,36 @@ export class LabRenderer {
     }
 
     // Plate topology/normals stay immutable during playback; deformation and data colors are GPU sampled.
+    const tiltXRad = T.MathUtils.degToRad(p.tiltX ?? 0),
+      tiltYRad = T.MathUtils.degToRad(p.tiltY ?? 0);
     ins.plate.scale.set(scaleX, 1, scaleZ);
+    // Pivot static apparatus tilt cleanly around the plate center to match 3D physics gravity tilt
+    ins.plate.rotation.set(tiltYRad, 0, -tiltXRad);
+    // Clamp purely visual vertical deflection so extreme resonant amplitudes + high display gain
+    // never push plate vertices through the coupler or clip the top camera (physics stays untouched).
+    const effectiveGain = f && f.peak > 1e-12 ? Math.min(v.gain, 0.22 / (f.peak * 12)) : v.gain;
     this.fieldGPU.uniforms.uThickness.value = p.thickness / 0.002;
     this.fieldGPU.uniforms.uPlateSize.value.set(p.width * 12, p.height * 12);
-    this.fieldGPU.update(f, phase, v.gain, v.layer);
+    this.fieldGPU.update(
+      f,
+      phase,
+      effectiveGain,
+      v.layer,
+      d.nodeThreshold ?? 0.15,
+      d.antinodeThreshold ?? 0.8,
+    );
 
     const mat = ins.plate.material as T.MeshPhysicalMaterial;
-    const colored = ['amplitude', 'displacement', 'velocity', 'acceleration', 'density'].includes(
-      v.layer,
-    );
+    const colored = [
+      'amplitude',
+      'displacement',
+      'velocity',
+      'acceleration',
+      'density',
+      'species-density',
+      'zones',
+      'contacts',
+    ].includes(v.layer);
     // Keep authentic brushed anodized aluminum material properties in material view; neutral matte base for data heatmaps
     const plateBaseColor =
       p.material === 'brass' ? '#c3a566' : p.material === 'steel' ? '#acb0b3' : '#b8bcbd';
@@ -720,7 +764,22 @@ export class LabRenderer {
 
     if (v.layer === 'density') {
       const frame = d.run ? framePair(d.run, d.time).a : null;
-      this.fieldGPU.updateDensity(frame?.positions ?? this.seeds.positions, frame ?? this.seeds);
+      this.fieldGPU.updateDensity(
+        frame?.positions ?? this.seeds.positions,
+        frame ?? this.seeds,
+        frame?.active ?? null,
+      );
+    }
+    if (v.layer === 'species-density' || v.layer === 'contacts') {
+      const frame = d.run ? framePair(d.run, d.time).a : null;
+      this.fieldGPU.updateSpeciesAndContacts(
+        frame?.positions ?? this.seeds.positions,
+        d.run?.species ?? this.seeds.species,
+        frame ?? this.seeds,
+        frame?.heights ?? null,
+        frame?.distance ?? null,
+        frame?.active ?? null,
+      );
     }
 
     // Subtle scene-aware lighting balance for macro / exploded / top-down clarity
@@ -743,6 +802,7 @@ export class LabRenderer {
       this.plateY + p.thickness * 6 + (poses.particles?.offset[1] ?? 0),
       0,
     );
+    cloud.root.rotation.set(tiltYRad, 0, -tiltXRad);
     cloud.update(
       c,
       d.run,
@@ -757,9 +817,15 @@ export class LabRenderer {
 
     const overlayKey = JSON.stringify([
       v.layer,
+      v.airflowView ?? c.grains.multiphysics?.airflowView ?? 'lagrangian',
+      v.layer === 'airflow' && (v.airflowView ?? 'lagrangian') === 'oscillating'
+        ? Math.round(phase * 12)
+        : 0,
       p.width,
       p.height,
       p.mesh,
+      p.tiltX ?? 0,
+      p.tiltY ?? 0,
       v.gain,
       d.run?.key,
       Math.floor(d.time * (d.run?.recordHz ?? 20)),
@@ -872,10 +938,95 @@ export class LabRenderer {
         );
       this.lines(vs, '#c6dce5', 0.85);
     }
-    if (d.run && v.layer === 'trace') {
+    if (f && v.layer === 'airflow') {
+      // Visualize computed reduced-order airflow field (Lagrangian vs Eulerian vs Oscillating)
+      const mode = v.airflowView ?? c.grains.multiphysics?.airflowView ?? 'lagrangian';
+      const fluid = buildReducedFluidField(f, p);
+      const yProbe = fluid.delta * 0.35; // inside the viscous Stokes boundary layer
+      const cosP = Math.cos(phase),
+        sinP = Math.sin(phase);
+      const out: [number, number, number] = [0, 0, 0];
+      const samples: { x: number; z: number; vx: number; vz: number; mag: number }[] = [];
+      let maxMag = 1e-12;
+      for (let x = 0.07; x <= 0.94; x += 0.085) {
+        for (let z = 0.07; z <= 0.94; z += 0.085) {
+          if (mode === 'eulerian') sampleEulerianMeanVelocity(fluid, x, z, yProbe, out);
+          else if (mode === 'oscillating')
+            sampleOscillatingAirVelocity(fluid, x, z, yProbe, cosP, sinP, out);
+          else sampleLagrangianMeanVelocity(fluid, x, z, yProbe, out);
+          const mag = Math.hypot(out[0], out[2]);
+          if (mag > maxMag) maxMag = mag;
+          samples.push({ x, z, vx: out[0], vz: out[2], mag });
+        }
+      }
       const vertices: number[] = [];
-      for (let i = 0; i < Math.min(50, d.run.species.length); i++) {
-        const id = i * Math.max(1, Math.floor(d.run.species.length / 50));
+      for (const s of samples) {
+        if (s.mag < maxMag * 0.04) continue;
+        const angle = Math.atan2(s.vz, s.vx);
+        const len = 0.24 * Math.pow(s.mag / maxMag, 0.72);
+        const sx = (s.x - 0.5) * p.width * 12,
+          sz = (s.z - 0.5) * p.height * 12,
+          ex = sx + Math.cos(angle) * len,
+          ez = sz + Math.sin(angle) * len;
+        const head = Math.min(0.05, len * 0.32);
+        vertices.push(
+          sx,
+          y + 0.015,
+          sz,
+          ex,
+          y + 0.015,
+          ez,
+          ex,
+          y + 0.015,
+          ez,
+          ex - Math.cos(angle - 0.55) * head,
+          y + 0.015,
+          ez - Math.sin(angle - 0.55) * head,
+          ex,
+          y + 0.015,
+          ez,
+          ex - Math.cos(angle + 0.55) * head,
+          y + 0.015,
+          ez - Math.sin(angle + 0.55) * head,
+        );
+      }
+      const color =
+        mode === 'eulerian' ? '#ffae62' : mode === 'oscillating' ? '#68cce0' : '#5ee8a8';
+      this.lines(vertices, color, 0.94);
+    }
+    if (d.run && v.layer === 'edge-loss' && d.run.lossEvents && d.run.lossEvents.length > 0) {
+      const vertsA: number[] = [],
+        vertsB: number[] = [];
+      for (const ev of d.run.lossEvents) {
+        if (ev.time > d.time) continue;
+        const sx = (ev.x - 0.5) * p.width * 12,
+          sz = (ev.y - 0.5) * p.height * 12,
+          r = 0.036;
+        const target = ev.species === 0 ? vertsA : vertsB;
+        target.push(
+          sx - r,
+          y + 0.012,
+          sz - r,
+          sx + r,
+          y + 0.012,
+          sz + r,
+          sx - r,
+          y + 0.012,
+          sz + r,
+          sx + r,
+          y + 0.012,
+          sz - r,
+        );
+      }
+      if (vertsA.length) this.lines(vertsA, '#e2a84b', 0.92);
+      if (vertsB.length) this.lines(vertsB, '#52b788', 0.92);
+    }
+    if (d.run && v.layer === 'trace') {
+      const vertsA: number[] = [],
+        vertsB: number[] = [];
+      for (let i = 0; i < Math.min(64, d.run.species.length); i++) {
+        const id = i * Math.max(1, Math.floor(d.run.species.length / 64));
+        const target = d.run.species[id] === 0 ? vertsA : vertsB;
         for (let j = 1; j < d.run.frames.length && d.run.frames[j].time <= d.time; j++) {
           const r = d.focusRegion;
           if (r) {
@@ -888,9 +1039,10 @@ export class LabRenderer {
             )
               continue;
           }
+          if (d.run.frames[j].active && d.run.frames[j].active![id] === 0) break;
           const a = d.run.frames[j - 1].positions,
             b = d.run.frames[j].positions;
-          vertices.push(
+          target.push(
             (a[id * 2] - 0.5) * p.width * 12,
             y,
             (a[id * 2 + 1] - 0.5) * p.height * 12,
@@ -900,7 +1052,8 @@ export class LabRenderer {
           );
         }
       }
-      this.lines(vertices, '#e0b063', 0.68);
+      if (vertsA.length) this.lines(vertsA, '#e2a84b', 0.78);
+      if (vertsB.length) this.lines(vertsB, '#52b788', 0.78);
     }
   }
 

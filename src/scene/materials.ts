@@ -9,10 +9,15 @@ export function createMaterials() {
     rough = new Uint8Array(n * n * 4),
     albedo = new Uint8Array(n * n * 4),
     fibers = new Uint8Array(256 * 256 * 4),
+    woodAlbedo = new Uint8Array(256 * 256 * 4),
     tableNormals = new Uint8Array(n * n * 4),
     tableRough = new Uint8Array(n * n * 4);
 
-  // Fine directional brushed anodized aluminum: subtle hairline normal + roughness + rolling-mill luminance.
+  // Fine directional brushed anodized aluminum: hairline streaks + sparse micro-scratches.
+  const scratches: [number, number, number, number][] = [];
+  for (let s = 0; s < 22; s++) {
+    scratches.push([rand() * n, rand() * n, (rand() - 0.5) * 0.25, 18 + rand() * 54]);
+  }
   const rowBias = new Float32Array(n);
   for (let y = 0; y < n; y++) {
     rowBias[y] =
@@ -20,7 +25,7 @@ export function createMaterials() {
         Math.sin(y * 3.73 + 1.2) * 0.25 +
         Math.sin(y * 7.91 + 0.5) * 0.15 +
         (rand() - 0.5) * 0.55) *
-      0.032;
+      0.034;
   }
   for (let y = 0; y < n; y++) {
     const rb = rowBias[y],
@@ -28,9 +33,18 @@ export function createMaterials() {
       prevRb = rowBias[(y + n - 1) % n],
       millBand = Math.sin((y / n) * Math.PI * 6) * 0.45;
     for (let x = 0; x < n; x++) {
-      const i = (y * n + x) * 4,
-        streak = Math.sin(x * 0.08 + y * 1.7) * 0.008 + (rand() - 0.5) * 0.011,
-        ny = (nextRb - prevRb) * 0.65 + (rand() - 0.5) * 0.012,
+      const i = (y * n + x) * 4;
+      let microScratch = 0;
+      for (let s = 0; s < scratches.length; s++) {
+        const [sx, sy, slope, len] = scratches[s];
+        const dx = x - sx;
+        if (dx >= 0 && dx < len) {
+          const dy = Math.abs(y - (sy + dx * slope));
+          if (dy < 0.75) microScratch = Math.max(microScratch, (0.75 - dy) * 0.18);
+        }
+      }
+      const streak = Math.sin(x * 0.08 + y * 1.7) * 0.008 + (rand() - 0.5) * 0.011,
+        ny = (nextRb - prevRb) * 0.65 + (rand() - 0.5) * 0.012 + microScratch * 0.22,
         nx = streak,
         z = Math.sqrt(Math.max(0.01, 1 - nx * nx - ny * ny));
       normals.set(
@@ -43,17 +57,41 @@ export function createMaterials() {
         i,
       );
       const r = Math.max(
-        130,
-        Math.min(215, Math.round(187 + rb * 280 + (rand() - 0.5) * 5 + millBand)),
+        118,
+        Math.min(
+          220,
+          Math.round(184 + rb * 280 + (rand() - 0.5) * 5 + millBand - microScratch * 55),
+        ),
       );
       rough.set([r, r, r, 255], i);
       const tone = Math.max(
         185,
-        Math.min(238, Math.round(232 + rb * 100 + (rand() - 0.5) * 3 + millBand)),
+        Math.min(
+          244,
+          Math.round(232 + rb * 100 + (rand() - 0.5) * 3 + millBand + microScratch * 24),
+        ),
       );
       albedo.set([tone, tone, tone - 1, 255], i);
     }
   }
+
+  // Natural birch/pine wood-block grain texture for actual wooden coupler
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) {
+      const i = (y * 256 + x) * 4;
+      const ring = Math.sin((x * 0.19 + Math.sin(y * 0.04) * 2.2) * 1.4) * 0.5 + 0.5;
+      const pore = Math.sin(y * 0.7 + x * 0.12) * 0.06 + (rand() - 0.5) * 0.05;
+      const shade = 0.78 + ring * 0.22 + pore;
+      woodAlbedo.set(
+        [
+          Math.min(255, Math.max(0, Math.round(188 * shade))),
+          Math.min(255, Math.max(0, Math.round(145 * shade))),
+          Math.min(255, Math.max(0, Math.round(98 * shade))),
+          255,
+        ],
+        i,
+      );
+    }
 
   // Fine isotropic organic/elastomeric micro-grain for cone, rubber, sintered ferrite, foamboard.
   for (let y = 0; y < 256; y++)
@@ -117,6 +155,7 @@ export function createMaterials() {
   const brush = dataTex(normals, n, n, false),
     roughness = dataTex(rough, n, n, false),
     albedoMap = dataTex(albedo, n, n, true),
+    woodMap = dataTex(woodAlbedo, 256, 256, true),
     fiber = dataTex(fibers, 256, 256, false),
     tableNormalMap = dataTex(tableNormals, n, n, false),
     tableRoughMap = dataTex(tableRough, n, n, false);
@@ -247,6 +286,35 @@ export function createMaterials() {
     bumpMap: fiber,
     bumpScale: 0.0008,
   });
+  const wood = new T.MeshStandardMaterial({
+    color: '#d4b48c',
+    map: woodMap,
+    roughness: 0.84,
+    metalness: 0.0,
+    bumpMap: fiber,
+    bumpScale: 0.0035,
+    envMapIntensity: 0.55,
+  });
+  const thinWood = new T.MeshStandardMaterial({
+    color: '#c19668',
+    map: woodMap,
+    roughness: 0.78,
+    metalness: 0.0,
+    bumpMap: fiber,
+    bumpScale: 0.0028,
+    envMapIntensity: 0.6,
+  });
+  const hotGlue = new T.MeshPhysicalMaterial({
+    color: '#e5e7e2',
+    roughness: 0.24,
+    metalness: 0.0,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.16,
+    transparent: true,
+    opacity: 0.82,
+    ior: 1.48,
+    envMapIntensity: 0.95,
+  });
   const opticalTable = new T.MeshPhysicalMaterial({
     color: '#1c2228',
     metalness: 0.25,
@@ -276,10 +344,14 @@ export function createMaterials() {
     foam,
     foamPaper,
     tape,
+    wood,
+    thinWood,
+    hotGlue,
     opticalTable,
     brush,
     roughness,
     albedoMap,
+    woodMap,
     fiber,
     tableNormalMap,
     tableRoughMap,

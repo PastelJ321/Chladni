@@ -1,3 +1,4 @@
+import type { Layer } from '../experiment/types';
 export type SequenceId = 'reveal' | 'exploded' | 'resonance' | 'formation' | 'comparison' | 'macro';
 export type Vec3 = [number, number, number];
 
@@ -22,7 +23,8 @@ export interface InstrumentFraming {
 export interface DirectorFrame {
   camera: CameraPose | null;
   parts: Record<string, PartPose> | null;
-  layer?: 'material' | 'amplitude' | 'contour' | 'trace';
+  layer?: Layer;
+  airflowView?: 'lagrangian' | 'eulerian' | 'oscillating';
   gain?: number;
   phase: number;
   runProgress: number | null;
