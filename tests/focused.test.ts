@@ -12,7 +12,7 @@ import {
 import { initialParticles, simulateParticles } from '../src/simulation/particles';
 import { solvePlate } from '../src/solver/modal';
 import { encodeSession, decodeSession } from '../src/io/session';
-import { AnimationDirector, explodedParts, SEQUENCES } from '../src/animation/director';
+import { AnimationDirector, explodedParts, SEQUENCES, mixOrbital } from '../src/animation/director';
 import { bindInstrumentAsset } from '../src/scene/assetContract';
 const c = cloneConfig(DEFAULT_CONFIG);
 c.grains.count = 80;
@@ -151,6 +151,19 @@ test('director pause, resume, seek, stop and manual takeover are deterministic',
   d.stop();
   assert.equal(d.sample(), null);
 });
+test('macro dolly uses continuous relative magnification and exact endpoints', () => {
+  const a = [0, 6, 8],
+    b = [0, 0.6, 0.8],
+    target = [0, 0, 0];
+  assert.deepEqual(mixOrbital(a, target, b, target, 0, target), a);
+  assert.deepEqual(mixOrbital(a, target, b, target, 1, target), b);
+  const radii = [0, 0.25, 0.5, 0.75, 1].map((t) =>
+    Math.hypot(...mixOrbital(a, target, b, target, t, target)),
+  );
+  for (let i = 1; i < radii.length; i++)
+    assert.ok(Math.abs(radii[i] / radii[i - 1] - Math.pow(0.1, 0.25)) < 1e-10);
+});
+
 test('all cinematic tracks have finite poses and hold at their terminal frame', () => {
   for (const seq of SEQUENCES) {
     const d = new AnimationDirector();

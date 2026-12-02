@@ -149,7 +149,8 @@ export function MediaPreview({
         className={`registration-original ${aligned ? 'source-hidden' : ''}`}
         style={{
           position: aligned ? 'absolute' : 'relative',
-          width: aligned ? 1 : '100%',
+          // Fit the source aspect within both dimensions so all four corners stay clickable.
+          width: aligned ? 1 : `min(100%, ${(100 * m.size[0]) / m.size[1]}cqh)`,
           height: aligned ? 1 : undefined,
           overflow: aligned ? 'hidden' : undefined,
           aspectRatio: `${m.size[0]} / ${m.size[1]}`,

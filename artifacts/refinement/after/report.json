@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-30",
+  "browser": "153.0.8010.12",
+  "backend": "ANGLE Metal",
+  "viewport": [
+    1600,
+    1000
+  ],
+  "deviceScaleFactor": 1.5,
+  "physicalCount": 20000,
+  "conditions": "Default 8s drift experiment at 249.625 Hz, standard display; 1s warmup + 3.5s sampling; 1242×752 CSS canvas during sampling; identical review cameras; reduced motion for deterministic captures",
+  "performanceSamples": [
+    {
+      "workspace": "실험",
+      "fps": 60.002843736669995,
+      "p95Ms": 16.700000000000728,
+      "heapBytes": 85176344,
+      "physicalCount": "20000",
+      "quality": "standard",
+      "canvasCSS": [
+        1242,
+        752
+      ],
+      "pixelRatio": 1.5
+    },
+    {
+      "workspace": "분석",
+      "fps": 60.00284373666998,
+      "p95Ms": 16.799999999999272,
+      "heapBytes": 84538868,
+      "physicalCount": "20000",
+      "quality": "standard",
+      "canvasCSS": [
+        1242,
+        752
+      ],
+      "pixelRatio": 1.5
+    }
+  ],
+  "errors": [],
+  "materialFixtures": "Appearance-only 20k single-species fixtures, no simulation. Tea uses explicitly synthetic 100 µm / 1000 kg/m³ assumptions, not measured properties."
+}

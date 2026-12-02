@@ -439,7 +439,10 @@ export default function App() {
     physicalField =
       view.showMode && !presentation ? field : e.run ? fieldAtRun(e.run, previewTime) : field;
   return (
-    <div className={`focused-lab ${clean ? 'is-clean' : ''} ${!panel ? 'panel-hidden' : ''}`}>
+    <div
+      className={`focused-lab ${clean ? 'is-clean' : ''} ${!panel ? 'panel-hidden' : ''}`}
+      data-workspace={space}
+    >
       <header className="app-header">
         <div className="wordmark">
           Chladni<small>QuadraJ</small>
@@ -781,7 +784,8 @@ export default function App() {
                     key={id}
                     aria-pressed={view.camera === id}
                     onClick={() => {
-                      film.director.interrupt();
+                      // Continue from the rendered pose when taking over a cinematic camera.
+                      film.stop();
                       setView((v) => ({
                         ...v,
                         camera: id,
@@ -1008,6 +1012,7 @@ export default function App() {
               {e.sweep.peaks.slice(0, 5).map((p) => (
                 <button
                   key={p.frequency}
+                  aria-pressed={Math.abs(e.config.drive.frequency - p.frequency) < 0.05}
                   onClick={() => {
                     stopSequence();
                     e.selectFrequency(p.frequency);

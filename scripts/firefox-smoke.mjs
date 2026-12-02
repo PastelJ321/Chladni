@@ -1,6 +1,7 @@
 import { firefox } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
-import { DEFAULT_CONFIG, cloneConfig } from '../src/experiment/config.ts';
+import { DEFAULT_CONFIG, DEFAULT_VIEW, cloneConfig } from '../src/experiment/config.ts';
+import { applyParticlePreset } from '../src/particles/presets.ts';
 const browser = await firefox.launch({
   headless: true,
   executablePath: process.env.PLAYWRIGHT_FIREFOX_EXECUTABLE_PATH,
@@ -9,11 +10,14 @@ const browser = await firefox.launch({
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text());
+});
 const report = {
-  date: '2026-11-24',
+  date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }),
   browser: browser.version(),
   scope:
-    'Firefox desktop native WebGL initialization, worker solve, particle playback, analysis, device clipping, resize and JSON export smoke',
+    'Firefox desktop native WebGL initialization, worker solve, particle playback, PBR macro, analysis, device clipping, resize and JSON export smoke',
   errors,
 };
 try {
@@ -40,6 +44,11 @@ try {
   await page.waitForFunction(
     () => document.querySelector('.compute-status')?.textContent === '입자 계산 완료',
   );
+  await page.getByRole('button', { name: '접사', exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector('.lab-canvas canvas')?.dataset.lod === 'splats + PBR',
+  );
+  await page.screenshot({ path: 'artifacts/laboratory-firefox-macro.png' });
   await page.getByRole('button', { name: '분석', exact: true }).click();
   await page.getByLabel('분석 레이어').selectOption('contour');
   await page.screenshot({ path: 'artifacts/laboratory-firefox.png' });
@@ -51,6 +60,33 @@ try {
   await page.getByRole('button', { name: '세션 JSON 저장', exact: true }).click();
   const exported = await download;
   report.exportName = exported.suggestedFilename();
+  await page.getByRole('button', { name: '실험', exact: true }).click();
+  for (const id of ['sugar', 'glass']) {
+    const appearance = cloneConfig(config);
+    appearance.grains.kind = 'sand';
+    appearance.grains.groups = { sand: applyParticlePreset(id), salt: applyParticlePreset('salt') };
+    await page.getByLabel('세션 파일').setInputFiles({
+      name: `${id}.json`,
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          schema: 'chladni/5',
+          config: appearance,
+          records: [],
+          extras: { view: { ...DEFAULT_VIEW, camera: 'macro', gain: 1 } },
+        }),
+      ),
+    });
+    await page.waitForFunction(
+      (id) => document.querySelector('.grain-card.sand select')?.value === id,
+      id,
+    );
+    await page.waitForFunction(
+      () => document.querySelector('.lab-canvas canvas')?.dataset.lod === 'splats + PBR',
+    );
+    await page.screenshot({ path: `artifacts/laboratory-firefox-${id}.png` });
+  }
+  report.opticalMaterials = ['sugar', 'glass'];
   report.physicalCount = await page
     .locator('.lab-canvas canvas')
     .getAttribute('data-physical-count');

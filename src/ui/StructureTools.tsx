@@ -15,7 +15,13 @@ export function StructureTools({
         options={['assembled', 'exploded', 'assembly', 'cutaway', 'section', 'ghost'].map(
           (s, i) => [s, ['조립 상태', '분해도', '조립 순서', '부분 절개', '단면', '외형 투시'][i]],
         )}
-        onChange={(s) => setView({ ...view, structure: s as ViewSettings['structure'] })}
+        onChange={(s) =>
+          setView({
+            ...view,
+            structure: s as ViewSettings['structure'],
+            ...(['exploded', 'assembly'].includes(s) ? { camera: 'hero' as const } : {}),
+          })
+        }
       />
       {view.structure === 'exploded' && (
         <label>

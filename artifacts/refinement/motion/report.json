@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-30",
+  "browser": "153.0.8010.12",
+  "backend": "ANGLE Metal",
+  "scope": "Real-time presentation sequences with reduced motion disabled, exact finite preset settling and manual takeover.",
+  "sequences": [
+    {
+      "id": "reveal",
+      "duration": 9,
+      "rendered": true
+    },
+    {
+      "id": "exploded",
+      "duration": 18,
+      "rendered": true
+    },
+    {
+      "id": "resonance",
+      "duration": 12,
+      "rendered": true
+    },
+    {
+      "id": "macro",
+      "duration": 10,
+      "rendered": true
+    }
+  ],
+  "errors": [],
+  "finitePresetStable": true,
+  "manualTakeover": true,
+  "success": true
+}

@@ -2,7 +2,7 @@
 
 입경과 구동 주파수에 따른 혼합 입자 이동을 계산하고 실측 자료와 비교하는 가상실험실. 제작: QuadraJ.
 
-**[가상실험실 열기](https://pastelj321.github.io/Chladni/)** · [검증 기록](docs/VALIDATION.md) · [계산 모델](docs/CONNECTOR-MODEL.md)
+**[가상실험실 열기](https://pastelj321.github.io/Chladni/)** · [검증 기록](docs/VALIDATION.md) · [전후 화면 비교](docs/REFINEMENT.md) · [계산 모델](docs/CONNECTOR-MODEL.md)
 
 ![Chladni 실험 화면](artifacts/laboratory-dark.png)
 
@@ -70,7 +70,7 @@ npm run test:firefox
 npm run benchmark
 ```
 
-2026-11-24 통합 검증: 단위·상태 테스트 70개, Chromium 브라우저 흐름 11개 통과. Firefox 호환성·60초 반복 재생도 확인했다. M5/Metal의 2만 입자 전체 앱 측정은 실험 58.3fps·분석 60.0fps이며 다른 장치의 성능을 보장하지 않는다. Safari·실기 모바일은 미검증이다.
+2026-11-30 refinement 검증: 단위·상태 테스트 71개, production Chromium 브라우저 흐름 14개 통과. Firefox PBR 접사·계산·내보내기와 2만 입자 5분 반복 재생도 확인했다. M5/Metal의 전후 8개 표시 조건에서 약 60fps와 draw call 수를 유지했다. CPU 제출 시간과 검증 한계는 [전후 비교 기록](docs/REFINEMENT.md)에 남겼다. Safari·실기 모바일은 미검증이다.
 
 - [구조와 디자인](docs/DESIGN.md)
 - [검증·화면·성능 기록](docs/VALIDATION.md)

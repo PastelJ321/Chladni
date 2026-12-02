@@ -596,7 +596,11 @@ export function ConfigurationPanel({
         {pendingParticles(g) && (
           <p className="error">입경·입자 밀도를 입력해야 실행할 수 있습니다.</p>
         )}
-        <div className="compute-status" role="status">
+        <div
+          className="compute-status"
+          role="status"
+          data-state={e.error ? 'error' : e.busy ? 'busy' : e.modal ? 'ready' : 'idle'}
+        >
           {e.status}
           {e.busy && ` · ${Math.round(e.progress * 100)}%`}
         </div>

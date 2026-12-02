@@ -26,7 +26,7 @@ export function createMaterials() {
     const rb = rowBias[y],
       nextRb = rowBias[(y + 1) % n],
       prevRb = rowBias[(y + n - 1) % n],
-      millBand = Math.sin((y / n) * Math.PI * 6) * 2.5;
+      millBand = Math.sin((y / n) * Math.PI * 6) * 0.45;
     for (let x = 0; x < n; x++) {
       const i = (y * n + x) * 4,
         streak = Math.sin(x * 0.08 + y * 1.7) * 0.008 + (rand() - 0.5) * 0.011,
@@ -44,14 +44,14 @@ export function createMaterials() {
       );
       const r = Math.max(
         130,
-        Math.min(215, Math.round(168 + rb * 420 + (rand() - 0.5) * 10 + millBand)),
+        Math.min(215, Math.round(187 + rb * 280 + (rand() - 0.5) * 5 + millBand)),
       );
       rough.set([r, r, r, 255], i);
       const tone = Math.max(
         185,
-        Math.min(238, Math.round(212 + rb * 260 + (rand() - 0.5) * 6 + millBand)),
+        Math.min(238, Math.round(232 + rb * 100 + (rand() - 0.5) * 3 + millBand)),
       );
-      albedo.set([tone - 4, tone, tone + 5, 255], i);
+      albedo.set([tone, tone, tone - 1, 255], i);
     }
   }
 
@@ -121,57 +121,57 @@ export function createMaterials() {
     tableNormalMap = dataTex(tableNormals, n, n, false),
     tableRoughMap = dataTex(tableRough, n, n, false);
 
-  brush.repeat.set(2.5, 2.5);
-  roughness.repeat.set(2.5, 2.5);
-  albedoMap.repeat.set(2.5, 2.5);
+  brush.repeat.set(16, 16);
+  roughness.repeat.set(16, 16);
+  albedoMap.repeat.set(16, 16);
   fiber.repeat.set(10, 6);
   tableNormalMap.repeat.set(5, 3.3);
   tableRoughMap.repeat.set(5, 3.3);
 
   const aluminum = new T.MeshPhysicalMaterial({
-    color: '#9aa7b0',
+    color: '#b8bcbd',
     map: albedoMap,
-    metalness: 0.9,
-    roughness: 0.42,
+    metalness: 0.96,
+    roughness: 0.52,
     roughnessMap: roughness,
-    anisotropy: 0.48,
+    anisotropy: 0.68,
     anisotropyRotation: 0,
     normalMap: brush,
-    normalScale: new T.Vector2(0.14, 0.14),
-    clearcoat: 0.08,
+    normalScale: new T.Vector2(0.42, 0.2),
+    clearcoat: 0,
     clearcoatRoughness: 0.34,
     envMapIntensity: 0.92,
   });
   const steel = new T.MeshPhysicalMaterial({
-    color: '#c4cdd4',
+    color: '#a9acae',
     metalness: 0.94,
-    roughness: 0.24,
+    roughness: 0.43,
     anisotropy: 0.28,
-    envMapIntensity: 1.15,
+    envMapIntensity: 0.85,
   });
   const machinedTrim = new T.MeshPhysicalMaterial({
-    color: '#768692',
+    color: '#6b7175',
     metalness: 0.88,
-    roughness: 0.3,
+    roughness: 0.42,
     anisotropy: 0.22,
     envMapIntensity: 1.05,
   });
   const darkMetal = new T.MeshPhysicalMaterial({
-    color: '#25323d',
-    metalness: 0.8,
-    roughness: 0.37,
-    clearcoat: 0.12,
+    color: '#32363a',
+    metalness: 0.72,
+    roughness: 0.47,
+    clearcoat: 0.02,
     clearcoatRoughness: 0.44,
     envMapIntensity: 1.0,
   });
   const black = new T.MeshStandardMaterial({
-    color: '#192129',
+    color: '#17191c',
     metalness: 0.22,
     roughness: 0.54,
     envMapIntensity: 0.85,
   });
   const rubber = new T.MeshPhysicalMaterial({
-    color: '#151a1f',
+    color: '#101112',
     metalness: 0.02,
     roughness: 0.72,
     clearcoat: 0.08,
@@ -181,11 +181,11 @@ export function createMaterials() {
     envMapIntensity: 0.75,
   });
   const cone = new T.MeshStandardMaterial({
-    color: '#2d373f',
+    color: '#27282a',
     metalness: 0.06,
     roughness: 0.74,
     bumpMap: fiber,
-    bumpScale: 0.0032,
+    bumpScale: 0.005,
     side: T.DoubleSide,
     envMapIntensity: 0.85,
   });
@@ -206,11 +206,11 @@ export function createMaterials() {
     envMapIntensity: 1.2,
   });
   const ceramic = new T.MeshStandardMaterial({
-    color: '#343a40',
+    color: '#2b2b2a',
     metalness: 0.14,
     roughness: 0.7,
     bumpMap: fiber,
-    bumpScale: 0.0024,
+    bumpScale: 0.004,
     envMapIntensity: 0.75,
   });
   const terminalRed = new T.MeshStandardMaterial({
@@ -248,15 +248,15 @@ export function createMaterials() {
     bumpScale: 0.0008,
   });
   const opticalTable = new T.MeshPhysicalMaterial({
-    color: '#10212f',
-    metalness: 0.48,
-    roughness: 0.56,
+    color: '#1c2228',
+    metalness: 0.25,
+    roughness: 0.72,
     roughnessMap: tableRoughMap,
     normalMap: tableNormalMap,
-    normalScale: new T.Vector2(0.32, 0.32),
+    normalScale: new T.Vector2(0.21, 0.21),
     clearcoat: 0.06,
     clearcoatRoughness: 0.52,
-    envMapIntensity: 0.72,
+    envMapIntensity: 0.48,
   });
 
   return {

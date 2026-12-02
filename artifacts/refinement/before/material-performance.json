@@ -1,0 +1,131 @@
+{
+  "date": "2026-11-30",
+  "browser": "153.0.8010.12",
+  "cpu": "Apple M5",
+  "platform": "darwin/arm64",
+  "baseline": "774a33c6614fbebca9bdbaebcae6b6826f3bf070",
+  "measurement": "1200×700 CSS, DPR 1.5 standard / 1 low, adaptive display disabled, 18 warmup frames + 3500 ms, sequential before/after on ANGLE Metal, same installed dependencies",
+  "results": [
+    {
+      "displayCount": 20000,
+      "material": "sugar",
+      "physicalCount": 20000,
+      "representation": "one visual per integrated particle",
+      "quality": "standard",
+      "camera": "macro",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00284373666998,
+      "meanFrameMs": 16.665876777251185,
+      "p95FrameMs": 16.800000000000182,
+      "cpuSubmitMs": 2.398104268792681,
+      "gpuMs": 7.763775490476188,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 159.90000009536743,
+      "workerRoundTripMs": 163.5,
+      "setupAndCalculationMs": 90.5,
+      "mainJSHeapBytes": 46012375,
+      "recordingBytes": 5040000,
+      "jsonBytes": 7801445,
+      "binaryBytes": 6121825,
+      "jsonExportMs": 91.79999995231628,
+      "binaryExportMs": 10.700000047683716,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 9250896,
+        "textureBytes": 13733989,
+        "shadowEstimateBytes": 16777216,
+        "totalEstimatedBytes": 39762101,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 18000000,
+      "detailUploadBytes": 28686088,
+      "detailCountLastBatch": 2013,
+      "lod": "splats + PBR",
+      "renderCalls": 57,
+      "triangles": 304470,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 18978,
+        "maxDistance": 0.0067659664722984885,
+        "totalMass": 0.0021739824316586846
+      },
+      "resourcesAfterDispose": {
+        "geometries": 1,
+        "textures": 3
+      }
+    },
+    {
+      "displayCount": 20000,
+      "material": "glass",
+      "physicalCount": 20000,
+      "representation": "one visual per integrated particle",
+      "quality": "standard",
+      "camera": "macro",
+      "viewportCSS": [
+        1200,
+        700
+      ],
+      "drawingBuffer": [
+        1800,
+        1050
+      ],
+      "pixelRatio": 1.5,
+      "backend": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+      "frames": 211,
+      "averageFPS": 60.00284373666998,
+      "meanFrameMs": 16.665876777251185,
+      "p95FrameMs": 16.800000000000182,
+      "cpuSubmitMs": 2.7630331747904773,
+      "gpuMs": 8.805488195238095,
+      "gpuSamples": 210,
+      "gpuTimerAvailable": true,
+      "simulateParticlesMs": 155.10000002384186,
+      "workerRoundTripMs": 155.89999997615814,
+      "setupAndCalculationMs": 0,
+      "mainJSHeapBytes": 39138572,
+      "recordingBytes": 5040000,
+      "jsonBytes": 7807703,
+      "binaryBytes": 6128083,
+      "jsonExportMs": 79.60000002384186,
+      "binaryExportMs": 8.299999952316284,
+      "recordHz": 20,
+      "gpuAssets": {
+        "geometryBytes": 9247320,
+        "textureBytes": 13733989,
+        "shadowEstimateBytes": 16777216,
+        "totalEstimatedBytes": 39758525,
+        "excludes": "default framebuffer, driver overhead, global LTC textures"
+      },
+      "positionUploadBytes": 18000000,
+      "detailUploadBytes": 28698880,
+      "detailCountLastBatch": 2015,
+      "lod": "splats + PBR",
+      "renderCalls": 57,
+      "triangles": 594850,
+      "motion": {
+        "state": "moving",
+        "maxGamma": 16.92444983347569,
+        "movingCount": 18979,
+        "maxDistance": 0.007900222509396653,
+        "totalMass": 0.003312224465261246
+      },
+      "resourcesAfterDispose": {
+        "geometries": 1,
+        "textures": 3
+      }
+    }
+  ],
+  "errors": []
+}

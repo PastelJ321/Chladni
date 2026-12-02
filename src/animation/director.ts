@@ -97,7 +97,7 @@ export function explodedParts(progress: number): Record<string, PartPose> {
  * Orbital spherical-arc interpolation around target prevents linear camera chords from clipping
  * through the aluminum plate or speaker assembly while keeping smooth C² acceleration/deceleration.
  */
-function mixOrbital(
+export function mixOrbital(
   posA: number[],
   tgtA: number[],
   posB: number[],
@@ -128,7 +128,8 @@ function mixOrbital(
     elB = Math.atan2(oyB, hB);
   const az = azA + dAz * p,
     el = elA + (elB - elA) * p,
-    r = rA + (rB - rA) * p;
+    // Constant relative magnification avoids a last-moment rush into the macro surface.
+    r = Math.exp(Math.log(rA) + (Math.log(rB) - Math.log(rA)) * p);
   const ch = Math.cos(el) * r;
   return [
     target[0] + Math.sin(az) * ch,
@@ -279,8 +280,9 @@ export class AnimationDirector {
         camera = track(
           t,
           [
-            { t: 2.6, position: [5.7, 2.75, 3.6], target: [0, 1.82, 0], fov: 27 },
-            { t: 6.2, position: [3.2, 3.25, 6.2], target: [0, 1.24, 0], fov: 29 },
+            { t: 2.4, position: [3.9, 2.8, 6.2], target: [0, 1.36, 0], fov: 31 },
+            { t: 3.5, position: [3.9, 2.8, 6.2], target: [0, 1.36, 0], fov: 31 },
+            { t: 7.2, position: [4.5, 4.1, 6.4], target: [0, 1.38, 0], fov: 31 },
             { t: 9.0, position: [4.5, 4.1, 6.4], target: [0, 1.38, 0], fov: 31 },
           ],
           this.origin,
@@ -290,13 +292,15 @@ export class AnimationDirector {
 
       case 'exploded': {
         // Staged disassembly (0..36%) -> inspection plateau (36..60%) -> exact mechanical reassembly (60..100%)
-        const progress = p < 0.36 ? smooth(p / 0.36) : p < 0.6 ? 1 : 1 - smooth((p - 0.6) / 0.4);
+        const progress =
+          p < 0.34 ? smooth(p / 0.34) : p < 0.6 ? 1 : p < 0.94 ? 1 - smooth((p - 0.6) / 0.34) : 0;
         parts = explodedParts(progress);
         camera = track(
           t,
           [
-            { t: 5.5, position: [6.8, 7.1, 8.9], target: [0, 2.85, 0], fov: 31 },
-            { t: 11.2, position: [3.4, 5.8, 9.8], target: [0, 2.65, 0], fov: 30 },
+            { t: 6.1, position: [5.9, 6.5, 9.4], target: [0, 2.55, 0], fov: 31 },
+            { t: 10.8, position: [5.9, 6.5, 9.4], target: [0, 2.55, 0], fov: 31 },
+            { t: 16.9, position: [4.5, 4.1, 6.4], target: [0, 1.38, 0], fov: 31 },
             { t: 18.0, position: [4.5, 4.1, 6.4], target: [0, 1.38, 0], fov: 31 },
           ],
           this.origin,
@@ -310,8 +314,9 @@ export class AnimationDirector {
         camera = track(
           t,
           [
-            { t: 3.4, position: [4.1, 3.7, 5.3], target: [0, 2.15, 0], fov: 30 },
-            { t: 8.6, position: [0.02, 10.6, 0.08], target: [0, 2.24, 0], fov: 30 },
+            { t: 2.4, position: [4.1, 3.7, 5.3], target: [0, 2.15, 0], fov: 30 },
+            { t: 3.6, position: [4.1, 3.7, 5.3], target: [0, 2.15, 0], fov: 30 },
+            { t: 7.2, position: [0.02, 10.6, 0.08], target: [0, 2.24, 0], fov: 30 },
             { t: 12.0, position: [0.02, 10.6, 0.08], target: [0, 2.24, 0], fov: 30 },
           ],
           this.origin,
@@ -326,9 +331,8 @@ export class AnimationDirector {
         camera = track(
           t,
           [
-            { t: 3.0, position: [2.4, 3.85, 3.1], target: [0.35, 2.252, 0.35], fov: 30 },
-            { t: 6.8, position: [0.95, 2.74, 1.38], target: [0.55, 2.252, 0.55], fov: 27 },
-            { t: 9.0, position: [0.84, 2.64, 1.22], target: [0.55, 2.252, 0.55], fov: 25 },
+            { t: 2.4, position: [2.4, 3.85, 3.1], target: [0.35, 2.252, 0.35], fov: 30 },
+            { t: 7.2, position: [0.84, 2.64, 1.22], target: [0.55, 2.252, 0.55], fov: 25 },
             { t: 10.0, position: [0.84, 2.64, 1.22], target: [0.55, 2.252, 0.55], fov: 25 },
           ],
           this.origin,

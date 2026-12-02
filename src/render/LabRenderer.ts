@@ -26,25 +26,9 @@ function hierarchyDepth(node: T.Object3D) {
 }
 
 function createStudioBackdropTexture() {
-  const w = 4,
-    h = 256,
-    data = new Uint8Array(w * h * 4);
-  const top = new T.Color('#061726'),
-    mid = new T.Color('#0a2033'),
-    horizon = new T.Color('#0d293e'),
-    low = new T.Color('#061726');
-  const tmp = new T.Color();
-  for (let y = 0; y < h; y++) {
-    const v = y / (h - 1);
-    if (v < 0.38) tmp.copy(low).lerp(horizon, v / 0.38);
-    else if (v < 0.66) tmp.copy(horizon).lerp(mid, (v - 0.38) / 0.28);
-    else tmp.copy(mid).lerp(top, (v - 0.66) / 0.34);
-    const r = Math.round(tmp.r * 255),
-      g = Math.round(tmp.g * 255),
-      b = Math.round(tmp.b * 255);
-    for (let x = 0; x < w; x++) data.set([r, g, b, 255], (y * w + x) * 4);
-  }
-  const tex = new T.DataTexture(data, w, h, T.RGBAFormat);
+  // Fog is mixed after tone mapping. The background must use the same display-referred
+  // color, otherwise a tone-mapped gradient exposes the far edge of the studio floor.
+  const tex = new T.DataTexture(new Uint8Array([25, 33, 41, 255]), 1, 1, T.RGBAFormat);
   tex.colorSpace = T.SRGBColorSpace;
   tex.magFilter = T.LinearFilter;
   tex.minFilter = T.LinearFilter;
@@ -154,12 +138,12 @@ export class LabRenderer {
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    this.renderer.setClearColor('#061726');
+    this.renderer.setClearColor('#12191f');
     this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.96;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = T.VSMShadowMap;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.renderer.localClippingEnabled = true;
     host.append(this.renderer.domElement);
     this.renderer.domElement.setAttribute('aria-label', '실험 장비 3D 장면');
@@ -178,22 +162,13 @@ export class LabRenderer {
       this.dirty = true;
     };
 
-    // Deep chromatic dark scientific studio atmosphere + cyclorama gradient sphere
-    this.scene.background = new T.Color('#061726');
-    this.scene.fog = new T.Fog('#061726', 14, 34);
+    // Neutral studio background matched to the distant floor fog.
+    this.scene.background = new T.Color('#12191f');
+    this.scene.fog = new T.Fog('#192129', 10, 28);
     const backdropTex = createStudioBackdropTexture();
     this.studioTextures.push(backdropTex);
-    const cyclorama = new T.Mesh(
-      new T.SphereGeometry(42, 32, 20),
-      new T.MeshBasicMaterial({
-        map: backdropTex,
-        side: T.BackSide,
-        depthWrite: false,
-        fog: false,
-      }),
-    );
-    cyclorama.position.y = 2;
-    this.scene.add(cyclorama);
+    // A background texture avoids the old sphere/floor seam at low inspection angles.
+    this.scene.background = backdropTex;
 
     // Fallback procedural softbox studio PMREM before real HDR loads
     const pm = new T.PMREMGenerator(this.renderer),
@@ -254,11 +229,11 @@ export class LabRenderer {
       ({ RectAreaLightUniformsLib }) => {
         if (this.disposed) return;
         RectAreaLightUniformsLib.init();
-        const overhead = new T.RectAreaLight('#e5eef3', 2.4, 5.2, 4.0);
+        const overhead = new T.RectAreaLight('#fff8ef', 3.8, 4.8, 2.4);
         overhead.position.set(-4.6, 6.2, 2.2);
         overhead.lookAt(0, 1.8, 0);
         this.scene.add(overhead);
-        const rimBox = new T.RectAreaLight('#b0d5e8', 2.4, 3.2, 4.6);
+        const rimBox = new T.RectAreaLight('#dbe4ee', 2.6, 2.2, 4.6);
         rimBox.position.set(5.2, 3.8, -5.0);
         rimBox.lookAt(0, 1.5, 0);
         this.scene.add(rimBox);
@@ -268,9 +243,9 @@ export class LabRenderer {
     );
 
     // Cinematic Scientific Studio 3-Point Rig: Warm-Neutral Key + Steel-Blue Fill + Precision Rim
-    this.scene.add(new T.HemisphereLight('#c4e0ee', '#10202b', 0.42));
+    this.scene.add(new T.HemisphereLight('#d5dce3', '#222019', 0.5));
 
-    const key = new T.DirectionalLight('#fff3e4', 2.05);
+    const key = new T.DirectionalLight('#fff5e9', 2.8);
     key.position.set(-3.8, 7.8, 4.2);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -282,19 +257,20 @@ export class LabRenderer {
       near: 1.5,
       far: 18,
     });
-    key.shadow.normalBias = 0.012;
-    key.shadow.intensity = 0.5;
+    key.shadow.normalBias = 0.002;
+    key.shadow.bias = -0.00015;
+    key.shadow.intensity = 0.82;
     key.shadow.radius = 3.0;
     key.shadow.blurSamples = 6;
     this.scene.add(key);
     this.keyLight = key;
 
-    const fill = new T.DirectionalLight('#9bcbe0', 1.05);
+    const fill = new T.DirectionalLight('#dde6ef', 0.75);
     fill.position.set(5.4, 4.4, -3.2);
     this.scene.add(fill);
 
     // Dedicated rim light to sculpt the dark anodized speaker basket, surround, and plate bevel
-    const rim = new T.DirectionalLight('#9ed3e8', 1.32);
+    const rim = new T.DirectionalLight('#e2e9f0', 1.7);
     rim.position.set(2.4, 3.4, -6.4);
     this.scene.add(rim);
     this.rimLight = rim;
@@ -362,7 +338,7 @@ export class LabRenderer {
 
     const floor = new T.Mesh(
       new T.PlaneGeometry(140, 140),
-      new T.MeshStandardMaterial({ color: '#061726', roughness: 0.98, metalness: 0.02 }),
+      new T.MeshStandardMaterial({ color: '#1b232a', roughness: 0.98, metalness: 0.02 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -2.3;
@@ -734,11 +710,11 @@ export class LabRenderer {
     );
     // Keep authentic brushed anodized aluminum material properties in material view; neutral matte base for data heatmaps
     const plateBaseColor =
-      p.material === 'brass' ? '#b89d65' : p.material === 'steel' ? '#828e98' : '#808e98';
-    mat.metalness = colored ? 0.06 : 0.86;
-    mat.roughness = colored ? 0.72 : 0.46;
-    mat.clearcoat = colored ? 0 : 0.06;
-    mat.envMapIntensity = colored ? 0.32 : 0.76;
+      p.material === 'brass' ? '#c3a566' : p.material === 'steel' ? '#acb0b3' : '#b8bcbd';
+    mat.metalness = colored ? 0.06 : 0.96;
+    mat.roughness = colored ? 0.72 : 0.59;
+    mat.clearcoat = 0;
+    mat.envMapIntensity = colored ? 0.32 : 0.86;
     mat.color.set(colored ? '#ffffff' : plateBaseColor);
     this.contactPad.visible = v.structure !== 'section' && v.structure !== 'ghost';
 
@@ -753,11 +729,11 @@ export class LabRenderer {
     const isTopView =
       this.rig.camera.position.y > this.plateY + 5 &&
       Math.hypot(this.rig.camera.position.x, this.rig.camera.position.z) < 1.2;
-    this.keyLight.intensity = isTopView ? 1.55 : isMacroView ? 2.25 : 2.05;
-    this.rimLight.intensity = isMacroView ? 0.95 : 1.32;
+    this.keyLight.intensity = isTopView ? 2.2 : isMacroView ? 2.6 : 2.8;
+    this.rimLight.intensity = isMacroView ? 1.1 : 1.7;
     if (this.softboxes.length >= 2) {
-      this.softboxes[0].intensity = isTopView ? 1.6 : 2.4;
-      this.softboxes[1].intensity = isTopView ? 1.5 : 2.4;
+      this.softboxes[0].intensity = isTopView ? 2.2 : 2.8;
+      this.softboxes[1].intensity = isTopView ? 1.8 : 2.6;
     }
 
     cloud.root.visible = v.particles && !v.showMode && !assetVisible && !pendingParticles(c.grains);
@@ -1047,6 +1023,9 @@ export class LabRenderer {
       lod: this.cloud.stats.lod,
       environment: this.environmentReady ? 'hdr' : 'studio',
       quality: this.activeQuality,
+      renderCalls: String(this.renderer.info.render.calls),
+      geometries: String(this.renderer.info.memory.geometries),
+      textures: String(this.renderer.info.memory.textures),
     });
     this.dirty = false;
   }
@@ -1098,13 +1077,17 @@ export class LabRenderer {
     const geometries = new Set<T.BufferGeometry>(),
       materials = new Set<T.Material>();
     this.setAsset(null);
-    this.scene.traverse((o) => {
+    const collectResources = (o: T.Object3D) => {
       if (o instanceof T.DirectionalLight) o.shadow.dispose();
       if (o instanceof T.Mesh || o instanceof T.Line) {
         geometries.add(o.geometry);
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => materials.add(m));
       }
-    });
+    };
+    this.scene.traverse(collectResources);
+    // Profile switches detach the inactive instrument from the scene, but keep it cached.
+    // Dispose every cached assembly as well as the currently visible one.
+    for (const instrument of this.instruments.values()) instrument.root.traverse(collectResources);
     Object.values(this.materials).forEach((m) => {
       if (m instanceof T.Material) materials.add(m);
       else if (m instanceof T.Texture) m.dispose();

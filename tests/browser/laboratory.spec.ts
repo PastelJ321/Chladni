@@ -48,7 +48,7 @@ test('dark laboratory, actual apparatus constraints, physical/display independen
   );
   await expect(page.getByLabel('실험 장치 프로필')).toHaveValue('current');
   expect(await page.locator('body').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
-    'rgb(7, 26, 43)',
+    'rgb(16, 20, 25)',
   );
   await expect(canvas).toHaveAttribute('data-display-count', '20000');
   await shot(page, 'dark');

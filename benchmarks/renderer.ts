@@ -2,6 +2,8 @@ import * as T from 'three';
 import { LabRenderer, type RenderData } from '../src/render/LabRenderer';
 import { DEFAULT_CONFIG, DEFAULT_VIEW, cloneConfig } from '../src/experiment/config';
 import { encodeBinarySession, encodeSession } from '../src/io/session';
+import { applyParticlePreset } from '../src/particles/presets';
+import type { ParticleMaterialId } from '../src/experiment/types';
 import type { Config, ModalResult, Run, Sweep, Field } from '../src/experiment/types';
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 async function job(worker: Worker, id: number, kind: string, config: Config) {
@@ -47,8 +49,8 @@ function gpuBytes(lab: LabRenderer) {
         (t.type === T.HalfFloatType ? 2 : t.type === T.FloatType ? 4 : 1);
     texture += b * (t.generateMipmaps ? 4 / 3 : 1);
   }
-  // Two RG16F targets (4 B/px) and estimated 32-bit depth allocations. Not measured VRAM.
-  const shadows = 2 * 1024 * 1024 * (4 + 4);
+  // VSM uses two color/depth targets; PCF uses one depth target. Estimate, not measured VRAM.
+  const shadows = 1024 * 1024 * (lab.renderer.shadowMap.type === T.VSMShadowMap ? 16 : 4);
   return {
     geometryBytes: geometry,
     textureBytes: Math.round(texture),
@@ -65,8 +67,16 @@ async function runCase(
   displayCount: number,
   quality: 'high' | 'standard' | 'low' = 'standard',
   macro = false,
+  material?: ParticleMaterialId,
 ) {
   const config = cloneConfig(DEFAULT_CONFIG);
+  if (material) {
+    config.grains.kind = 'sand';
+    config.grains.groups = {
+      sand: applyParticlePreset(material),
+      salt: applyParticlePreset('salt'),
+    };
+  }
   config.grains.count = Math.min(50000, displayCount);
   config.drive.duration = 1;
   config.drive.frequency = 249.625;
@@ -168,6 +178,7 @@ async function runCase(
     sorted = [...times].sort((a, b) => a - b);
   const output = {
     displayCount,
+    material: material ?? 'mixture',
     physicalCount: config.grains.count,
     representation:
       displayCount > config.grains.count
@@ -209,6 +220,7 @@ async function runCase(
     detailCountLastBatch: lab.cloud.stats.detailCount,
     lod: lab.cloud.stats.lod,
     renderCalls: lab.renderer.info.render.calls,
+    triangles: lab.renderer.info.render.triangles,
     motion: run.motion,
   };
   if (macro && lab.cloud.stats.lod !== 'splats + PBR')
